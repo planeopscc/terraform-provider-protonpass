@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
-	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
 
@@ -44,7 +43,7 @@ func TestVaultMemberRead_NotFound_RemovesFromState(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: []byte(`[]`)},
 	})
-	r := &VaultMemberResource{client: client.NewClient(runner)}
+	r := &VaultMemberResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
 	state := buildVaultMemberState(t, r, "share-abc-123", "user@example.com", "viewer", "member-gone")
 
 	req := resource.ReadRequest{State: state}
@@ -65,7 +64,7 @@ func TestVaultMemberDelete_NotFound_IsIdempotent(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "member not found"}},
 	})
-	r := &VaultMemberResource{client: client.NewClient(runner)}
+	r := &VaultMemberResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
 	state := buildVaultMemberState(t, r, "share-abc-123", "user@example.com", "viewer", "member-001")
 
 	req := resource.DeleteRequest{State: state}
@@ -83,7 +82,7 @@ func TestVaultMemberUpdate_RoleChange(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: nil},
 	})
-	r := &VaultMemberResource{client: client.NewClient(runner)}
+	r := &VaultMemberResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
 
 	schemaResp := &resource.SchemaResponse{}
 	r.Schema(context.Background(), resource.SchemaRequest{}, schemaResp)

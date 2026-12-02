@@ -16,7 +16,7 @@ func TestListVaults(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	vaults, err := c.ListVaults(t.Context())
 	if err != nil {
 		t.Fatalf("ListVaults returned error: %v", err)
@@ -35,7 +35,7 @@ func TestCreateVault(t *testing.T) {
 		"vault create": {Stdout: nil},
 		"vault list":   {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	vault, err := c.CreateVault(t.Context(), "Personal")
 	if err != nil {
 		t.Fatalf("CreateVault returned error: %v", err)
@@ -50,7 +50,7 @@ func TestReadVault_Found(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	vault, err := c.ReadVault(t.Context(), "share-def-456")
 	if err != nil {
 		t.Fatalf("ReadVault returned error: %v", err)
@@ -65,7 +65,7 @@ func TestReadVault_NotFound(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	_, err := c.ReadVault(t.Context(), "nonexistent")
 	if err == nil {
 		t.Fatal("expected error for missing vault")
@@ -92,8 +92,7 @@ func TestVersion(t *testing.T) {
 		runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 			"--version": {Stdout: []byte(tc.in)},
 		})
-		c := client.NewClient(runner)
-		got, err := c.Version(t.Context())
+		got, err := client.Version(t.Context(), runner)
 		if (err != nil) != tc.wantErr {
 			t.Errorf("parseVersion(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
 			continue
@@ -109,7 +108,7 @@ func TestReadItem(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	item, err := c.ReadItem(t.Context(), "item-login-001", "share-abc-123")
 	if err != nil {
 		t.Fatalf("ReadItem returned error: %v", err)
@@ -124,7 +123,7 @@ func TestReadItem_Trashed(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	item, err := c.ReadItem(t.Context(), "item-login-001", "share-abc-123")
 	if err != nil {
 		t.Fatalf("ReadItem returned error: %v", err)
@@ -138,7 +137,7 @@ func TestUpdateItem(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item update": {Stdout: []byte("")},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	fields := map[string]string{"title": "New Title", "password": "new-secret"}
 	err := c.UpdateItem(t.Context(), "item-001", "share-001", fields)
 	if err != nil {
@@ -169,7 +168,7 @@ func TestDeleteItem(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item trash": {Stdout: []byte("")},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	err := c.DeleteItem(t.Context(), "item-001", "share-001", false)
 	if err != nil {
 		t.Fatalf("DeleteItem returned error: %v", err)
@@ -184,7 +183,7 @@ func TestCreateItemLogin(t *testing.T) {
 		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	item, err := c.CreateItemLogin(t.Context(), "share-abc-123", "Database Credentials", "admin", "secret", "https://db.local", nil)
 	if err != nil {
 		t.Fatalf("CreateItemLogin returned error: %v", err)
@@ -202,7 +201,7 @@ func TestCreateItemNote(t *testing.T) {
 		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	item, err := c.CreateItemNote(t.Context(), "share-abc-123", "My Note", "secret")
 	if err != nil {
 		t.Fatalf("CreateItemNote returned error: %v", err)
@@ -219,7 +218,7 @@ func TestCreateItemCreditCard(t *testing.T) {
 		"item create": {Stdout: []byte("")},
 		"item list":   {Stdout: listFixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	item, err := c.CreateItemCreditCard(t.Context(), "share-abc-123", "My Visa", "John", "4111", "123", "2027-12", "5678")
 	if err != nil {
 		t.Fatalf("CreateItemCreditCard returned error: %v", err)
@@ -235,7 +234,7 @@ func TestCreateItemWiFi(t *testing.T) {
 		"item create": {Stdout: []byte("")},
 		"item list":   {Stdout: listFixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	item, err := c.CreateItemWiFi(t.Context(), "share-abc-123", "Office WiFi", "Net", "pw", "wpa2")
 	if err != nil {
 		t.Fatalf("CreateItemWiFi returned error: %v", err)
@@ -251,7 +250,7 @@ func TestCreateItemSSHKey(t *testing.T) {
 		"item create": {Stdout: []byte("")},
 		"item list":   {Stdout: listFixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	item, err := c.CreateItemSSHKey(t.Context(), "share-abc-123", "Deploy Key", "ed25519", "deploy@server")
 	if err != nil {
 		t.Fatalf("CreateItemSSHKey returned error: %v", err)
@@ -269,7 +268,7 @@ func TestCreateItemIdentity(t *testing.T) {
 		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	tmpl := []byte(`{"title":"My Identity","full_name":"John Doe"}`)
 	item, err := c.CreateItemIdentity(t.Context(), "share-abc-123", tmpl)
 	if err != nil {
@@ -286,7 +285,7 @@ func TestListItemsInVault(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item list": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	items, err := c.ListItemsInVault(t.Context(), "share-abc-123")
 	if err != nil {
 		t.Fatalf("ListItemsInVault returned error: %v", err)
@@ -303,7 +302,7 @@ func TestListVaultMembers(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	members, err := c.ListVaultMembers(t.Context(), "share-abc-123")
 	if err != nil {
 		t.Fatalf("ListVaultMembers returned error: %v", err)
@@ -322,7 +321,7 @@ func TestAddVaultMember(t *testing.T) {
 		"vault share":  {Stdout: []byte("")},
 		"vault member": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	member, err := c.AddVaultMember(t.Context(), "share-abc-123", "user@example.com", "admin")
 	if err != nil {
 		t.Fatalf("AddVaultMember returned error: %v", err)
@@ -337,7 +336,7 @@ func TestReadVaultMember_Found(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	member, err := c.ReadVaultMember(t.Context(), "share-abc-123", "member-002", "")
 	if err != nil {
 		t.Fatalf("ReadVaultMember returned error: %v", err)
@@ -351,7 +350,7 @@ func TestRemoveVaultMember(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: []byte("")},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	err := c.RemoveVaultMember(t.Context(), "share-abc-123", "member-002")
 	if err != nil {
 		t.Fatalf("RemoveVaultMember returned error: %v", err)
@@ -362,7 +361,7 @@ func TestUpdateVaultMemberRole(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: []byte("")},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	err := c.UpdateVaultMemberRole(t.Context(), "share-abc-123", "member-001", "readonly")
 	if err != nil {
 		t.Fatalf("UpdateVaultMemberRole returned error: %v", err)
@@ -375,7 +374,7 @@ func TestCreateAlias(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item alias": {Stdout: []byte(`{"id":"alias-001","alias":"prefix.uuid@slmail.me"}`)},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	alias, err := c.CreateAlias(t.Context(), "share-abc-123", "prefix")
 	if err != nil {
 		t.Fatalf("CreateAlias returned error: %v", err)
@@ -389,7 +388,7 @@ func TestDeleteAlias(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item trash": {Stdout: []byte("")},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	// DeleteAlias is basically an item trash, but specific to the alias.
 	// Since we mapped it to DeleteItem, we test DeleteItem here or a dedicated alias delete method if it existed.
 	// Wait, we use `DeleteItem` for aliases in alias_resource.go.
@@ -406,7 +405,7 @@ func TestGetItemTOTP_Object(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item totp": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	totp, err := c.GetItemTOTP(t.Context(), "item-001", "share-001")
 	if err != nil {
 		t.Fatalf("GetItemTOTP returned error: %v", err)
@@ -421,7 +420,7 @@ func TestGetItemTOTP_Array(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item totp": {Stdout: fixture},
 	})
-	c := client.NewClient(runner)
+	c := client.NewBaseClient(runner)
 	totp, err := c.GetItemTOTP(t.Context(), "item-001", "share-001")
 	if err != nil {
 		t.Fatalf("GetItemTOTP returned error: %v", err)

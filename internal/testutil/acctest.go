@@ -40,5 +40,9 @@ func NewAccClient(t *testing.T) client.Client {
 		t.Skipf("pass-cli not found at %q: %v — install it and authenticate with 'pass-cli login'", cliPath, err)
 	}
 	runner := passcli.NewExecRunner(cliPath, 30*time.Second)
-	return client.NewClient(runner)
+	c, err := client.NewClient(t.Context(), runner)
+	if err != nil {
+		t.Fatalf("creating pass-cli client: %v", err)
+	}
+	return c
 }
