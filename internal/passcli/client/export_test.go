@@ -9,3 +9,6 @@ func NewBaseClient(runner passcli.Runner) Client {
 
 // NewClient_X__2_2_3 exposes the pass-cli <= 2.2.3 constructor to external tests.
 var NewClient_X__2_2_3 = newClient_X__2_2_3
+
+// NewClient_2_2_4__X exposes the pass-cli > 2.2.3 constructor to external tests.
+var NewClient_2_2_4__X = newClient_2_2_4__X

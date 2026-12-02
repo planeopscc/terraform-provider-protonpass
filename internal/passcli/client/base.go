@@ -63,7 +63,7 @@ func NewClient(ctx context.Context, runner passcli.Runner) (Client, error) {
 	if semver.Compare(version, "v2.2.3") <= 0 {
 		return newClient_X__2_2_3(runner), nil
 	}
-	return nil, fmt.Errorf("unsupported cli version %q", version)
+	return newClient_2_2_4__X(runner), nil
 }
 
 // Version returns the pass-cli version as a canonical semver string (e.g. "v2.7.1"),
@@ -89,8 +89,7 @@ func Version(ctx context.Context, runner passcli.Runner) (string, error) {
 // HealthCheck verifies that pass-cli is available and a session is active.
 // Success is determined solely by exit code; stdout content is not checked.
 func (c *baseClient) HealthCheck(ctx context.Context) error {
-	_, _, err := c.runner.Run(ctx, "test")
-	return err
+	return fmt.Errorf("not implemented")
 }
 
 // --- Vault operations ---
