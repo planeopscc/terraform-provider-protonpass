@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 )
 
 var _ resource.Resource = &ItemResource{}
@@ -31,7 +32,7 @@ var _ resource.ResourceWithImportState = &ItemResource{}
 
 // ItemResource manages a Proton Pass item (login, note, credit-card, wifi, ssh-key, identity).
 type ItemResource struct {
-	client *passcli.Client
+	client client.Client
 }
 
 // ItemResourceModel describes the Terraform state for a Proton Pass item.
@@ -195,9 +196,9 @@ func (r *ItemResource) Configure(ctx context.Context, req resource.ConfigureRequ
 	if req.ProviderData == nil {
 		return
 	}
-	client, ok := req.ProviderData.(*passcli.Client)
+	client, ok := req.ProviderData.(client.Client)
 	if !ok {
-		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected *passcli.Client, got: %T.", req.ProviderData))
+		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected client.Client, got: %T.", req.ProviderData))
 		return
 	}
 	r.client = client

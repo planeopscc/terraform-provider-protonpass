@@ -16,13 +16,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 )
 
 var _ resource.Resource = &VaultResource{}
 var _ resource.ResourceWithImportState = &VaultResource{}
 
 type VaultResource struct {
-	client *passcli.Client
+	client client.Client
 }
 
 type VaultResourceModel struct {
@@ -65,9 +66,9 @@ func (r *VaultResource) Configure(ctx context.Context, req resource.ConfigureReq
 	if req.ProviderData == nil {
 		return
 	}
-	client, ok := req.ProviderData.(*passcli.Client)
+	client, ok := req.ProviderData.(client.Client)
 	if !ok {
-		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected *passcli.Client, got: %T.", req.ProviderData))
+		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected client.Client, got: %T.", req.ProviderData))
 		return
 	}
 	r.client = client

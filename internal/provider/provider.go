@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/provider/datasources"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/provider/resources"
 )
@@ -97,13 +98,21 @@ func (p *ProtonPassProvider) Configure(ctx context.Context, req provider.Configu
 	} else {
 		runner = passcli.NewExecRunner(cliPath, timeout)
 	}
-	client := passcli.NewClient(runner)
+	client, err := client.NewClient(ctx, runner)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Proton Pass CLI not supported",
+			fmt.Sprintf("Could not verify pass-cli installation. "+
+				"Ensure pass-cli is installed at %q.\n\nError: %s", cliPath, err),
+		)
+		return
+	}
 
 	if err := client.HealthCheck(ctx); err != nil {
 		resp.Diagnostics.AddError(
 			"Proton Pass CLI Not Ready",
 			fmt.Sprintf("Could not verify pass-cli session. "+
-				"Ensure pass-cli is installed at %q and you are logged in (pass-cli login).\n\nError: %s", cliPath, err),
+				"Ensure you are logged in (pass-cli login).\n\nError: %s", err),
 		)
 		return
 	}

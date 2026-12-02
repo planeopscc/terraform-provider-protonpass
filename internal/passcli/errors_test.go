@@ -4,6 +4,8 @@
 package passcli_test
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -17,43 +19,29 @@ func TestCLIError_Error(t *testing.T) {
 	}
 }
 
-func TestIsNotFound(t *testing.T) {
+// IsNotFound / IsAuthError only look for the error kinds: matching pass-cli's
+// stderr is the job of each version-specific client (see client/errors_test.go).
+func TestErrorKinds(t *testing.T) {
+	raw := &passcli.CLIError{ExitCode: 1, Stderr: "item not found"}
 	tests := []struct {
-		stderr string
-		want   bool
+		name         string
+		err          error
+		wantNotFound bool
+		wantAuth     bool
 	}{
-		{"not found", true},
-		{"does not exist", true},
-		{"no such", true},
-		{"unrelated error", false},
-		{"", false},
+		{"not found kind", fmt.Errorf("%w: %w", passcli.ErrNotFound, raw), true, false},
+		{"auth kind", fmt.Errorf("%w: %w", passcli.ErrAuth, raw), false, true},
+		{"kind wrapped again by caller", fmt.Errorf("reading item: %w", fmt.Errorf("%w: %w", passcli.ErrNotFound, raw)), true, false},
+		{"unclassified CLI error", raw, false, false},
+		{"unrelated error", errors.New("boom"), false, false},
 	}
 	for _, tt := range tests {
-		t.Run(tt.stderr, func(t *testing.T) {
-			err := &passcli.CLIError{Stderr: tt.stderr}
-			if got := passcli.IsNotFound(err); got != tt.want {
-				t.Errorf("IsNotFound(%q) = %v, want %v", tt.stderr, got, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			if got := passcli.IsNotFound(tt.err); got != tt.wantNotFound {
+				t.Errorf("IsNotFound(%v) = %v, want %v", tt.err, got, tt.wantNotFound)
 			}
-		})
-	}
-}
-
-func TestIsAuthError(t *testing.T) {
-	tests := []struct {
-		stderr string
-		want   bool
-	}{
-		{"not logged in", true},
-		{"session expired", true},
-		{"authentication", true},
-		{"unauthorized", true},
-		{"unrelated", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.stderr, func(t *testing.T) {
-			err := &passcli.CLIError{Stderr: tt.stderr}
-			if got := passcli.IsAuthError(err); got != tt.want {
-				t.Errorf("IsAuthError(%q) = %v, want %v", tt.stderr, got, tt.want)
+			if got := passcli.IsAuthError(tt.err); got != tt.wantAuth {
+				t.Errorf("IsAuthError(%v) = %v, want %v", tt.err, got, tt.wantAuth)
 			}
 		})
 	}

@@ -47,7 +47,7 @@ func TestAliasRead_NotFound_RemovesFromState(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "item not found"}},
 	})
-	r := &AliasResource{client: passcli.NewClient(runner)}
+	r := &AliasResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
 	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
 
 	req := resource.ReadRequest{State: state}
@@ -68,7 +68,7 @@ func TestAliasRead_TransientError_AddsWarning(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Err: &passcli.CLIError{ExitCode: 422, Stderr: "rate limited"}},
 	})
-	r := &AliasResource{client: passcli.NewClient(runner)}
+	r := &AliasResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
 	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
 
 	req := resource.ReadRequest{State: state}
