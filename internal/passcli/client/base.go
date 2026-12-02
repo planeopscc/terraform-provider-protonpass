@@ -15,7 +15,6 @@ import (
 // Client provides high-level Proton Pass operations on top of pass-cli.
 // Implementations vary depending on the pass-cli version.
 type Client interface {
-	Version(ctx context.Context) (string, error)
 	HealthCheck(ctx context.Context) error
 
 	ListVaults(ctx context.Context) ([]passcli.VaultJSON, error)
@@ -55,21 +54,27 @@ type baseClient struct {
 	runner passcli.Runner
 }
 
-// NewClient creates a new Client.
-// TODO: select the implementation based on the detected pass-cli version.
-func NewClient(runner passcli.Runner) Client {
-	return NewClient_X__2_2_3(runner)
+// NewClient detects the pass-cli version and returns the matching Client.
+func NewClient(ctx context.Context, runner passcli.Runner) (Client, error) {
+	version, err := Version(ctx, runner)
+	if err != nil {
+		return nil, fmt.Errorf("detecting pass-cli version: %w", err)
+	}
+	if semver.Compare(version, "v2.2.3") <= 0 {
+		return newClient_X__2_2_3(runner), nil
+	}
+	return nil, fmt.Errorf("unsupported cli version %q", version)
 }
 
 // Version returns the pass-cli version as a canonical semver string (e.g. "v2.7.1"),
 // suitable for use with golang.org/x/mod/semver.Compare.
-func (c *baseClient) Version(ctx context.Context) (string, error) {
-	stdout, _, err := c.runner.Run(ctx, "--version")
+func Version(ctx context.Context, runner passcli.Runner) (string, error) {
+	stdout, _, err := runner.Run(ctx, "--version")
 	if err != nil {
 		return "", err
 	}
 
-	for _, tok := range strings.Fields(string(stdout)) {
+	for tok := range strings.FieldsSeq(string(stdout)) {
 		v := tok
 		if !strings.HasPrefix(v, "v") {
 			v = "v" + v
