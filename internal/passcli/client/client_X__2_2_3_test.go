@@ -11,7 +11,7 @@ import (
 	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
 
-func TestHealthCheck_Success(t *testing.T) {
+func TestHealthCheck_X__2_2_3_Success(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"test": {Stdout: []byte("Connection successful\n")},
 	})
@@ -21,7 +21,7 @@ func TestHealthCheck_Success(t *testing.T) {
 	}
 }
 
-func TestHealthCheck_SuccessEmptyStdout(t *testing.T) {
+func TestHealthCheck_X__2_2_3_SuccessEmptyStdout(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"test": {Stdout: []byte("")},
 	})
@@ -31,7 +31,7 @@ func TestHealthCheck_SuccessEmptyStdout(t *testing.T) {
 	}
 }
 
-func TestHealthCheck_SuccessDifferentStdout(t *testing.T) {
+func TestHealthCheck_X__2_2_3_SuccessDifferentStdout(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"test": {Stdout: []byte("OK\n")},
 	})
@@ -41,7 +41,7 @@ func TestHealthCheck_SuccessDifferentStdout(t *testing.T) {
 	}
 }
 
-func TestHealthCheck_AuthError(t *testing.T) {
+func TestHealthCheck_X__2_2_3_AuthError(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"test": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "unauthorized"}},
 	})
