@@ -13,12 +13,18 @@ type client_X__2_2_3 struct {
 
 // newClient_X__2_2_3 creates a Client for pass-cli versions up to and including 2.2.3.
 func newClient_X__2_2_3(runner passcli.Runner) *client_X__2_2_3 {
-	return &client_X__2_2_3{baseClient{runner: runner}}
+	return &client_X__2_2_3{baseClient{runner: runner, classifyErr: classifyByStderr(errorRules_X__2_2_3)}}
 }
 
 // HealthCheck verifies that pass-cli is available and a session is active.
 // Success is determined solely by exit code; stdout content is not checked.
 func (c *client_X__2_2_3) HealthCheck(ctx context.Context) error {
-	_, _, err := c.runner.Run(ctx, "test")
+	_, err := c.run(ctx, "test")
 	return err
+}
+
+// errorRules_X__2_2_3 maps pass-cli <= 2.2.3 stderr messages to error kinds.
+var errorRules_X__2_2_3 = []errorRule{
+	{passcli.ErrAuth, []string{"not logged in", "session expired", "authentication", "unauthorized"}},
+	{passcli.ErrNotFound, []string{"not found", "does not exist", "no such"}},
 }

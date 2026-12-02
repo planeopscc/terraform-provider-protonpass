@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -52,6 +53,44 @@ type Client interface {
 // baseClient holds the operations shared by all version-specific clients.
 type baseClient struct {
 	runner passcli.Runner
+	// classifyErr turns a raw pass-cli failure into a version-agnostic error
+	// kind (passcli.ErrNotFound, passcli.ErrAuth...). Each version-specific
+	// constructor sets it; nil leaves errors untouched.
+	classifyErr func(*passcli.CLIError) error
+}
+
+// run executes pass-cli through the runner and classifies its failures.
+// Every method must call it instead of c.runner.Run.
+func (c *baseClient) run(ctx context.Context, args ...string) ([]byte, error) {
+	stdout, _, err := c.runner.Run(ctx, args...)
+	var cliErr *passcli.CLIError
+	if c.classifyErr != nil && errors.As(err, &cliErr) {
+		err = c.classifyErr(cliErr)
+	}
+	return stdout, err
+}
+
+// errorRule maps pass-cli stderr fragments (lowercase) to an error kind.
+type errorRule struct {
+	kind      error
+	fragments []string
+}
+
+// classifyByStderr builds a classifyErr function from rules, checked in order.
+// A matching error is wrapped as "<kind>: <original>", so both
+// errors.Is(err, kind) and errors.As(err, &cliErr) keep working.
+func classifyByStderr(rules []errorRule) func(*passcli.CLIError) error {
+	return func(e *passcli.CLIError) error {
+		lower := strings.ToLower(e.Stderr)
+		for _, rule := range rules {
+			for _, fragment := range rule.fragments {
+				if strings.Contains(lower, fragment) {
+					return fmt.Errorf("%w: %w", rule.kind, e)
+				}
+			}
+		}
+		return e
+	}
 }
 
 // NewClient detects the pass-cli version and returns the matching Client.
@@ -96,7 +135,7 @@ func (c *baseClient) HealthCheck(ctx context.Context) error {
 
 // ListVaults returns all vaults.
 func (c *baseClient) ListVaults(ctx context.Context) ([]passcli.VaultJSON, error) {
-	stdout, _, err := c.runner.Run(ctx, "vault", "list", "--output=json")
+	stdout, err := c.run(ctx, "vault", "list", "--output=json")
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +150,7 @@ func (c *baseClient) ListVaults(ctx context.Context) ([]passcli.VaultJSON, error
 
 // CreateVault creates a new vault and returns its details.
 func (c *baseClient) CreateVault(ctx context.Context, name string) (*passcli.VaultJSON, error) {
-	_, _, err := c.runner.Run(ctx, "vault", "create", "--name="+name)
+	_, err := c.run(ctx, "vault", "create", "--name="+name)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create vault: %w", err)
 	}
@@ -124,7 +163,7 @@ func (c *baseClient) CreateVault(ctx context.Context, name string) (*passcli.Vau
 			return &v, nil
 		}
 	}
-	return nil, &passcli.CLIError{Stderr: fmt.Sprintf("vault %q not found after creation", name)}
+	return nil, fmt.Errorf("vault %q after creation: %w", name, passcli.ErrNotFound)
 }
 
 // ReadVault reads a vault by share ID.
@@ -138,12 +177,12 @@ func (c *baseClient) ReadVault(ctx context.Context, shareID string) (*passcli.Va
 			return &v, nil
 		}
 	}
-	return nil, &passcli.CLIError{Stderr: fmt.Sprintf("vault with share_id %q not found", shareID)}
+	return nil, fmt.Errorf("vault with share_id %q: %w", shareID, passcli.ErrNotFound)
 }
 
 // UpdateVault renames a vault.
 func (c *baseClient) UpdateVault(ctx context.Context, shareID, newName string) error {
-	_, _, err := c.runner.Run(ctx, "vault", "update", "--share-id="+shareID, "--name="+newName)
+	_, err := c.run(ctx, "vault", "update", "--share-id="+shareID, "--name="+newName)
 	if err != nil {
 		return fmt.Errorf("failed to rename vault: %w", err)
 	}
@@ -152,7 +191,7 @@ func (c *baseClient) UpdateVault(ctx context.Context, shareID, newName string) e
 
 // DeleteVault deletes a vault.
 func (c *baseClient) DeleteVault(ctx context.Context, shareID string) error {
-	_, _, err := c.runner.Run(ctx, "vault", "delete", "--share-id="+shareID)
+	_, err := c.run(ctx, "vault", "delete", "--share-id="+shareID)
 	if err != nil {
 		return fmt.Errorf("failed to delete vault: %w", err)
 	}
@@ -163,7 +202,7 @@ func (c *baseClient) DeleteVault(ctx context.Context, shareID string) error {
 
 // AddVaultMember invites a user to a vault.
 func (c *baseClient) AddVaultMember(ctx context.Context, shareID, email, role string) (*passcli.VaultMemberJSON, error) {
-	_, _, err := c.runner.Run(ctx, "vault", "share", "--share-id="+shareID, "--role="+role, email)
+	_, err := c.run(ctx, "vault", "share", "--share-id="+shareID, "--role="+role, email)
 	if err != nil {
 		if strings.Contains(err.Error(), "InvalidValue") || strings.Contains(err.Error(), "NotAllowed") {
 			tflog.Warn(ctx, "API returned error during vault share, but invite was likely sent", map[string]interface{}{"error": err.Error()})
@@ -193,7 +232,7 @@ func (c *baseClient) AddVaultMember(ctx context.Context, shareID, email, role st
 
 // ListVaultMembers gets all members of a vault.
 func (c *baseClient) ListVaultMembers(ctx context.Context, shareID string) ([]passcli.VaultMemberJSON, error) {
-	stdout, _, err := c.runner.Run(ctx, "vault", "member", "list", "--share-id="+shareID, "--output=json")
+	stdout, err := c.run(ctx, "vault", "member", "list", "--share-id="+shareID, "--output=json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list members for vault %q: %w", shareID, err)
 	}
@@ -228,7 +267,7 @@ func (c *baseClient) ReadVaultMember(ctx context.Context, shareID, memberShareID
 		}, nil
 	}
 
-	return nil, fmt.Errorf("member %q not found in vault %q", memberShareID, shareID)
+	return nil, fmt.Errorf("member %q in vault %q: %w", memberShareID, shareID, passcli.ErrNotFound)
 }
 
 // RemoveVaultMember removes a user from a vault.
@@ -241,7 +280,7 @@ func (c *baseClient) RemoveVaultMember(ctx context.Context, shareID, memberShare
 		return nil
 	}
 
-	_, _, err := c.runner.Run(ctx, "vault", "member", "remove", "--share-id="+shareID, "--member-share-id="+memberShareID)
+	_, err := c.run(ctx, "vault", "member", "remove", "--share-id="+shareID, "--member-share-id="+memberShareID)
 	if err != nil {
 		return fmt.Errorf("failed to remove vault member %q: %w", memberShareID, err)
 	}
@@ -257,7 +296,7 @@ func (c *baseClient) UpdateVaultMemberRole(ctx context.Context, shareID, memberS
 		return nil
 	}
 
-	_, _, err := c.runner.Run(ctx, "vault", "member", "update", "--share-id="+shareID, "--member-share-id="+memberShareID, "--role="+role)
+	_, err := c.run(ctx, "vault", "member", "update", "--share-id="+shareID, "--member-share-id="+memberShareID, "--role="+role)
 	if err != nil {
 		return fmt.Errorf("failed to update vault member %q role to %q: %w", memberShareID, role, err)
 	}
@@ -272,7 +311,7 @@ func (c *baseClient) GetItemTOTP(ctx context.Context, itemID, shareID string) (*
 		"--output=json",
 	}
 
-	stdout, _, err := c.runner.Run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get TOTP for item %q: %w", itemID, err)
 	}
@@ -301,7 +340,7 @@ func (c *baseClient) CreateAlias(ctx context.Context, shareID, prefix string) (*
 		"--output=json",
 	}
 
-	stdout, _, err := c.runner.Run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create alias %q: %w", prefix, err)
 	}
@@ -318,7 +357,7 @@ func (c *baseClient) CreateAlias(ctx context.Context, shareID, prefix string) (*
 
 // ListItemsInVault lists all items in a vault.
 func (c *baseClient) ListItemsInVault(ctx context.Context, shareID string) ([]passcli.ItemJSON, error) {
-	stdout, _, err := c.runner.Run(ctx, "item", "list", "--share-id="+shareID, "--output=json")
+	stdout, err := c.run(ctx, "item", "list", "--share-id="+shareID, "--output=json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list items: %w", err)
 	}
@@ -337,7 +376,7 @@ func (c *baseClient) ListItemsInVault(ctx context.Context, shareID string) ([]pa
 
 // ListTrashedItems lists all trashed items in a vault.
 func (c *baseClient) ListTrashedItems(ctx context.Context, shareID string) ([]passcli.ItemJSON, error) {
-	stdout, _, err := c.runner.Run(ctx, "item", "list", "--share-id="+shareID, "--filter-state=trashed", "--output=json")
+	stdout, err := c.run(ctx, "item", "list", "--share-id="+shareID, "--filter-state=trashed", "--output=json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list trashed items: %w", err)
 	}
@@ -356,7 +395,7 @@ func (c *baseClient) ListTrashedItems(ctx context.Context, shareID string) ([]pa
 
 // RestoreItem restores an item from the trash.
 func (c *baseClient) RestoreItem(ctx context.Context, itemID, shareID string) error {
-	_, _, err := c.runner.Run(ctx, "item", "untrash", "--item-id="+itemID, "--share-id="+shareID)
+	_, err := c.run(ctx, "item", "untrash", "--item-id="+itemID, "--share-id="+shareID)
 	if err != nil {
 		return fmt.Errorf("failed to untrash item %q: %w", itemID, err)
 	}
@@ -376,7 +415,7 @@ func (c *baseClient) GetItem(ctx context.Context, itemID, title, shareID string)
 		return nil, fmt.Errorf("must provide either itemID or title")
 	}
 
-	stdout, _, err := c.runner.Run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get item: %w", err)
 	}
@@ -399,7 +438,7 @@ func (c *baseClient) findItemByTitle(ctx context.Context, shareID, title string)
 			return &item, nil
 		}
 	}
-	return nil, &passcli.CLIError{Stderr: fmt.Sprintf("item %q not found in vault %q after creation", title, shareID)}
+	return nil, fmt.Errorf("item %q in vault %q after creation: %w", title, shareID, passcli.ErrNotFound)
 }
 
 // CreateItemLogin creates a new login item.
@@ -420,7 +459,7 @@ func (c *baseClient) CreateItemLogin(ctx context.Context, shareID, title, userna
 	for _, u := range urls {
 		args = append(args, "--url="+u)
 	}
-	_, _, err := c.runner.Run(ctx, args...)
+	_, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create login item: %w", err)
 	}
@@ -430,7 +469,7 @@ func (c *baseClient) CreateItemLogin(ctx context.Context, shareID, title, userna
 // ReadItem reads an item by ID and share ID. Works for all item types.
 func (c *baseClient) ReadItem(ctx context.Context, itemID, shareID string) (*passcli.ItemJSON, error) {
 	uri := fmt.Sprintf("pass://%s/%s", shareID, itemID)
-	stdout, _, err := c.runner.Run(ctx, "item", "view", "--output=json", "--", uri)
+	stdout, err := c.run(ctx, "item", "view", "--output=json", "--", uri)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read item %q: %w", itemID, err)
 	}
@@ -462,7 +501,7 @@ func (c *baseClient) UpdateItem(ctx context.Context, itemID, shareID string, fie
 		args = append(args, "--field", fmt.Sprintf("%s=%s", k, v))
 	}
 
-	_, _, err := c.runner.Run(ctx, args...)
+	_, err := c.run(ctx, args...)
 	if err != nil {
 		return fmt.Errorf("failed to update item %q: %w", itemID, err)
 	}
@@ -475,7 +514,7 @@ func (c *baseClient) DeleteItem(ctx context.Context, itemID, shareID string, des
 	if destroyPermanently {
 		cmd = "delete"
 	}
-	_, _, err := c.runner.Run(ctx, "item", cmd, "--item-id="+itemID, "--share-id="+shareID)
+	_, err := c.run(ctx, "item", cmd, "--item-id="+itemID, "--share-id="+shareID)
 	if err != nil {
 		return fmt.Errorf("failed to %s item %q: %w", cmd, itemID, err)
 	}
@@ -493,7 +532,7 @@ func (c *baseClient) CreateItemNote(ctx context.Context, shareID, title, note st
 	if note != "" {
 		args = append(args, "--note="+note)
 	}
-	stdout, _, err := c.runner.Run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create note item: %w", err)
 	}
@@ -527,7 +566,7 @@ func (c *baseClient) CreateItemCreditCard(ctx context.Context, shareID, title, c
 	if pin != "" {
 		args = append(args, "--pin="+pin)
 	}
-	_, _, err := c.runner.Run(ctx, args...)
+	_, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create credit card item: %w", err)
 	}
@@ -551,7 +590,7 @@ func (c *baseClient) CreateItemWiFi(ctx context.Context, shareID, title, ssid, p
 	if security != "" {
 		args = append(args, "--security="+security)
 	}
-	_, _, err := c.runner.Run(ctx, args...)
+	_, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create WiFi item: %w", err)
 	}
@@ -574,7 +613,7 @@ func (c *baseClient) CreateItemIdentity(ctx context.Context, shareID string, tem
 		return nil, fmt.Errorf("failed to parse template JSON: %w", err)
 	}
 
-	stdout, _, err := c.runner.Run(ctx, "item", "create", "identity",
+	stdout, err := c.run(ctx, "item", "create", "identity",
 		"--share-id="+shareID,
 		"--from-template="+tmpFile,
 	)
@@ -604,7 +643,7 @@ func (c *baseClient) CreateItemSSHKey(ctx context.Context, shareID, title, keyTy
 	if comment != "" {
 		args = append(args, "--comment="+comment)
 	}
-	_, _, err := c.runner.Run(ctx, args...)
+	_, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate SSH key item: %w", err)
 	}
@@ -613,7 +652,7 @@ func (c *baseClient) CreateItemSSHKey(ctx context.Context, shareID, title, keyTy
 
 // CreateItemSSHKeyImport imports an SSH key from a private key file.
 func (c *baseClient) CreateItemSSHKeyImport(ctx context.Context, shareID, title, privateKeyPath string) (*passcli.ItemJSON, error) {
-	_, _, err := c.runner.Run(ctx, "item", "create", "ssh-key", "import",
+	_, err := c.run(ctx, "item", "create", "ssh-key", "import",
 		"--share-id="+shareID,
 		"--title="+title,
 		"--from-private-key="+privateKeyPath,
