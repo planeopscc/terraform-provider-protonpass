@@ -21,4 +21,9 @@ test:
 testacc:
 	TF_ACC=1 go test -v -cover -timeout 120m ./...
 
-.PHONY: fmt lint test testacc build install generate
+# Runs the acceptance tests against several pass-cli releases.
+# Override the list with PASS_CLI_VERSIONS="2.2.4 latest".
+testacc-versions:
+	bash scripts/testacc-versions.sh
+
+.PHONY: fmt lint test testacc testacc-versions build install generate

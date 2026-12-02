@@ -43,3 +43,6 @@ test-local/.terraform/
 test-local/.terraform.lock.hcl
 test-local/terraform.tfstate*
 CLAUDE.local.md
+
+# pass-cli releases downloaded by scripts/testacc-versions.sh
+.cache/
