@@ -4,7 +4,8 @@
 package passcli_test
 
 import (
-	"context"
+	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,10 +13,38 @@ import (
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
 )
 
+// helperModeEnv switches the test binary into "fake printenv" mode.
+// When set, TestMain prints the variable named by the first argument and exits
+// instead of running the tests. This replaces the Unix-only `printenv` binary,
+// so the tests run the same way on Linux, macOS and Windows.
+const helperModeEnv = "PASSCLI_TEST_HELPER_PRINTENV"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(helperModeEnv) == "1" {
+		if len(os.Args) > 1 {
+			fmt.Print(os.Getenv(os.Args[1]))
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+// printenvPath returns the path of the running test binary and enables its
+// helper mode for child processes started during the test.
+func printenvPath(t *testing.T) string {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("locating test binary: %v", err)
+	}
+	t.Setenv(helperModeEnv, "1") // inherited by the child via os.Environ()
+	return exe
+}
+
 func TestNewExecRunnerWithEnv_InjectsVar(t *testing.T) {
-	runner := passcli.NewExecRunnerWithEnv("printenv", 5*time.Second,
+	runner := passcli.NewExecRunnerWithEnv(printenvPath(t), 5*time.Second,
 		[]string{"PROTON_PASS_AGENT_REASON=audit-test"})
-	stdout, _, err := runner.Run(context.Background(), "PROTON_PASS_AGENT_REASON")
+	stdout, _, err := runner.Run(t.Context(), "PROTON_PASS_AGENT_REASON")
 	if err != nil {
 		t.Fatalf("printenv failed: %v", err)
 	}
@@ -27,9 +56,9 @@ func TestNewExecRunnerWithEnv_InjectsVar(t *testing.T) {
 
 func TestNewExecRunnerWithEnv_ConfigOverridesProcessEnv(t *testing.T) {
 	t.Setenv("PROTON_PASS_AGENT_REASON", "from-env")
-	runner := passcli.NewExecRunnerWithEnv("printenv", 5*time.Second,
+	runner := passcli.NewExecRunnerWithEnv(printenvPath(t), 5*time.Second,
 		[]string{"PROTON_PASS_AGENT_REASON=from-config"})
-	stdout, _, err := runner.Run(context.Background(), "PROTON_PASS_AGENT_REASON")
+	stdout, _, err := runner.Run(t.Context(), "PROTON_PASS_AGENT_REASON")
 	if err != nil {
 		t.Fatalf("printenv failed: %v", err)
 	}
@@ -41,8 +70,8 @@ func TestNewExecRunnerWithEnv_ConfigOverridesProcessEnv(t *testing.T) {
 
 func TestNewExecRunner_InheritsProcessEnv(t *testing.T) {
 	t.Setenv("PROTON_PASS_AGENT_REASON", "inherited")
-	runner := passcli.NewExecRunner("printenv", 5*time.Second)
-	stdout, _, err := runner.Run(context.Background(), "PROTON_PASS_AGENT_REASON")
+	runner := passcli.NewExecRunner(printenvPath(t), 5*time.Second)
+	stdout, _, err := runner.Run(t.Context(), "PROTON_PASS_AGENT_REASON")
 	if err != nil {
 		t.Fatalf("printenv failed: %v", err)
 	}
