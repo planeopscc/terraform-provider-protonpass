@@ -11,13 +11,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 )
 
 var _ datasource.DataSource = &VaultsDataSource{}
 
 type VaultsDataSource struct {
-	client *passcli.Client
+	client client.Client
 }
 
 type VaultsDataSourceModel struct {
@@ -58,9 +58,9 @@ func (d *VaultsDataSource) Configure(ctx context.Context, req datasource.Configu
 	if req.ProviderData == nil {
 		return
 	}
-	client, ok := req.ProviderData.(*passcli.Client)
+	client, ok := req.ProviderData.(client.Client)
 	if !ok {
-		resp.Diagnostics.AddError("Unexpected Data Source Configure Type", fmt.Sprintf("Expected *passcli.Client, got: %T.", req.ProviderData))
+		resp.Diagnostics.AddError("Unexpected Data Source Configure Type", fmt.Sprintf("Expected client.Client, got: %T.", req.ProviderData))
 		return
 	}
 	d.client = client

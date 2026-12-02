@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/provider/datasources"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/provider/resources"
 )
@@ -97,7 +98,7 @@ func (p *ProtonPassProvider) Configure(ctx context.Context, req provider.Configu
 	} else {
 		runner = passcli.NewExecRunner(cliPath, timeout)
 	}
-	client := passcli.NewClient(runner)
+	client := client.NewClient(runner)
 
 	if err := client.HealthCheck(ctx); err != nil {
 		resp.Diagnostics.AddError(

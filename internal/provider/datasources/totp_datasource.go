@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 )
 
 var _ datasource.DataSource = &TotpDataSource{}
@@ -21,7 +21,7 @@ func NewTotpDataSource() datasource.DataSource {
 }
 
 type TotpDataSource struct {
-	client *passcli.Client
+	client client.Client
 }
 
 type TotpDataSourceModel struct {
@@ -65,11 +65,11 @@ func (d *TotpDataSource) Configure(ctx context.Context, req datasource.Configure
 		return
 	}
 
-	client, ok := req.ProviderData.(*passcli.Client)
+	client, ok := req.ProviderData.(client.Client)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *passcli.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected client.Client, got: %T.", req.ProviderData),
 		)
 		return
 	}
