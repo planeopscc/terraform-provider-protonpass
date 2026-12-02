@@ -23,6 +23,26 @@ func NewClient(runner Runner) *Client {
 	return &Client{runner: runner}
 }
 
+// Version returns the pass-cli version as a canonical semver string (e.g. "v2.7.1"),
+// suitable for use with golang.org/x/mod/semver.Compare.
+func (c *Client) Version(ctx context.Context) (string, error) {
+	stdout, _, err := c.runner.Run(ctx, "--version")
+	if err != nil {
+		return "", err
+	}
+
+	for _, tok := range strings.Fields(string(stdout)) {
+		v := tok
+		if !strings.HasPrefix(v, "v") {
+			v = "v" + v
+		}
+		if semver.IsValid(v) {
+			return semver.Canonical(v), nil
+		}
+	}
+	return "", fmt.Errorf("could not parse pass-cli version from %q", strings.TrimSpace(string(stdout)))
+}
+
 // HealthCheck verifies that pass-cli is available and a session is active.
 // Success is determined solely by exit code; stdout content is not checked.
 func (c *Client) HealthCheck(ctx context.Context) error {
