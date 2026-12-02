@@ -89,17 +89,19 @@ func TestVersion(t *testing.T) {
 		{"", "", true},
 	}
 	for _, tc := range cases {
-		runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-			"--version": {Stdout: []byte(tc.in)},
+		t.Run(tc.in, func(t *testing.T) {
+			runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+				"--version": {Stdout: []byte(tc.in)},
+			})
+			got, err := client.Version(t.Context(), runner)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("parseVersion(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
+				return
+			}
+			if got != tc.want {
+				t.Errorf("parseVersion(%q) = %q, want %q", tc.in, got, tc.want)
+			}
 		})
-		got, err := client.Version(t.Context(), runner)
-		if (err != nil) != tc.wantErr {
-			t.Errorf("parseVersion(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
-			continue
-		}
-		if got != tc.want {
-			t.Errorf("parseVersion(%q) = %q, want %q", tc.in, got, tc.want)
-		}
 	}
 }
 
