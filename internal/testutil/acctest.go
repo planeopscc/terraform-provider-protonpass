@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 )
 
 // SkipIfNotAcc skips t unless TF_ACC is set to a non-empty value.
@@ -30,14 +31,14 @@ func AccCLIPath() string {
 	return "pass-cli"
 }
 
-// NewAccClient creates a real passcli.Client backed by the live pass-cli binary.
+// NewAccClient creates a real client.Client backed by the live pass-cli binary.
 // Skips t if the binary is not found (PATH lookup fails).
-func NewAccClient(t *testing.T) *passcli.Client {
+func NewAccClient(t *testing.T) client.Client {
 	t.Helper()
 	cliPath := AccCLIPath()
 	if _, err := exec.LookPath(cliPath); err != nil {
 		t.Skipf("pass-cli not found at %q: %v — install it and authenticate with 'pass-cli login'", cliPath, err)
 	}
 	runner := passcli.NewExecRunner(cliPath, 30*time.Second)
-	return passcli.NewClient(runner)
+	return client.NewClient(runner)
 }

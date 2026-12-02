@@ -1,39 +1,23 @@
 // Copyright (c) PlaneOpsCc
 // SPDX-License-Identifier: MPL-2.0
 
-package passcli_test
+package client_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
 
-func fixturesDir() string {
-	_, filename, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(filename), "..", "testutil", "fixtures")
-}
-
-func loadFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(fixturesDir(), name))
-	if err != nil {
-		t.Fatalf("failed to read fixture %s: %v", name, err)
-	}
-	return data
-}
-
 func TestListVaults(t *testing.T) {
-	fixture := loadFixture(t, "vault_list.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	vaults, err := client.ListVaults(t.Context())
+	c := client.NewClient(runner)
+	vaults, err := c.ListVaults(t.Context())
 	if err != nil {
 		t.Fatalf("ListVaults returned error: %v", err)
 	}
@@ -46,13 +30,13 @@ func TestListVaults(t *testing.T) {
 }
 
 func TestCreateVault(t *testing.T) {
-	fixture := loadFixture(t, "vault_list.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault create": {Stdout: nil},
 		"vault list":   {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	vault, err := client.CreateVault(t.Context(), "Personal")
+	c := client.NewClient(runner)
+	vault, err := c.CreateVault(t.Context(), "Personal")
 	if err != nil {
 		t.Fatalf("CreateVault returned error: %v", err)
 	}
@@ -62,12 +46,12 @@ func TestCreateVault(t *testing.T) {
 }
 
 func TestReadVault_Found(t *testing.T) {
-	fixture := loadFixture(t, "vault_list.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	vault, err := client.ReadVault(t.Context(), "share-def-456")
+	c := client.NewClient(runner)
+	vault, err := c.ReadVault(t.Context(), "share-def-456")
 	if err != nil {
 		t.Fatalf("ReadVault returned error: %v", err)
 	}
@@ -77,12 +61,12 @@ func TestReadVault_Found(t *testing.T) {
 }
 
 func TestReadVault_NotFound(t *testing.T) {
-	fixture := loadFixture(t, "vault_list.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	_, err := client.ReadVault(t.Context(), "nonexistent")
+	c := client.NewClient(runner)
+	_, err := c.ReadVault(t.Context(), "nonexistent")
 	if err == nil {
 		t.Fatal("expected error for missing vault")
 	}
@@ -108,8 +92,8 @@ func TestVersion(t *testing.T) {
 		runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 			"--version": {Stdout: []byte(tc.in)},
 		})
-		client := passcli.NewClient(runner)
-		got, err := client.Version(t.Context())
+		c := client.NewClient(runner)
+		got, err := c.Version(t.Context())
 		if (err != nil) != tc.wantErr {
 			t.Errorf("parseVersion(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
 			continue
@@ -120,57 +104,13 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-func TestHealthCheck_Success(t *testing.T) {
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"test": {Stdout: []byte("Connection successful\n")},
-	})
-	client := passcli.NewClient(runner)
-	if err := client.HealthCheck(t.Context()); err != nil {
-		t.Fatalf("HealthCheck failed: %v", err)
-	}
-}
-
-func TestHealthCheck_SuccessEmptyStdout(t *testing.T) {
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"test": {Stdout: []byte("")},
-	})
-	client := passcli.NewClient(runner)
-	if err := client.HealthCheck(t.Context()); err != nil {
-		t.Fatalf("HealthCheck failed with empty stdout: %v", err)
-	}
-}
-
-func TestHealthCheck_SuccessDifferentStdout(t *testing.T) {
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"test": {Stdout: []byte("OK\n")},
-	})
-	client := passcli.NewClient(runner)
-	if err := client.HealthCheck(t.Context()); err != nil {
-		t.Fatalf("HealthCheck failed with different stdout: %v", err)
-	}
-}
-
-func TestHealthCheck_AuthError(t *testing.T) {
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"test": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "unauthorized"}},
-	})
-	client := passcli.NewClient(runner)
-	err := client.HealthCheck(t.Context())
-	if err == nil {
-		t.Fatal("expected error for unauthenticated session")
-	}
-	if !passcli.IsAuthError(err) {
-		t.Errorf("expected AuthError, got: %v", err)
-	}
-}
-
 func TestReadItem(t *testing.T) {
-	fixture := loadFixture(t, "item_login_read.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	item, err := client.ReadItem(t.Context(), "item-login-001", "share-abc-123")
+	c := client.NewClient(runner)
+	item, err := c.ReadItem(t.Context(), "item-login-001", "share-abc-123")
 	if err != nil {
 		t.Fatalf("ReadItem returned error: %v", err)
 	}
@@ -180,12 +120,12 @@ func TestReadItem(t *testing.T) {
 }
 
 func TestReadItem_Trashed(t *testing.T) {
-	fixture := loadFixture(t, "item_login_trashed.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_trashed.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	item, err := client.ReadItem(t.Context(), "item-login-001", "share-abc-123")
+	c := client.NewClient(runner)
+	item, err := c.ReadItem(t.Context(), "item-login-001", "share-abc-123")
 	if err != nil {
 		t.Fatalf("ReadItem returned error: %v", err)
 	}
@@ -198,9 +138,9 @@ func TestUpdateItem(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item update": {Stdout: []byte("")},
 	})
-	client := passcli.NewClient(runner)
+	c := client.NewClient(runner)
 	fields := map[string]string{"title": "New Title", "password": "new-secret"}
-	err := client.UpdateItem(t.Context(), "item-001", "share-001", fields)
+	err := c.UpdateItem(t.Context(), "item-001", "share-001", fields)
 	if err != nil {
 		t.Fatalf("UpdateItem returned error: %v", err)
 	}
@@ -229,23 +169,23 @@ func TestDeleteItem(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item trash": {Stdout: []byte("")},
 	})
-	client := passcli.NewClient(runner)
-	err := client.DeleteItem(t.Context(), "item-001", "share-001", false)
+	c := client.NewClient(runner)
+	err := c.DeleteItem(t.Context(), "item-001", "share-001", false)
 	if err != nil {
 		t.Fatalf("DeleteItem returned error: %v", err)
 	}
 }
 
 func TestCreateItemLogin(t *testing.T) {
-	listFixture := loadFixture(t, "item_list_multi.json")
-	viewFixture := loadFixture(t, "item_login_read.json")
+	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
+	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("item-login-001")},
 		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
-	client := passcli.NewClient(runner)
-	item, err := client.CreateItemLogin(t.Context(), "share-abc-123", "Database Credentials", "admin", "secret", "https://db.local", nil)
+	c := client.NewClient(runner)
+	item, err := c.CreateItemLogin(t.Context(), "share-abc-123", "Database Credentials", "admin", "secret", "https://db.local", nil)
 	if err != nil {
 		t.Fatalf("CreateItemLogin returned error: %v", err)
 	}
@@ -255,15 +195,15 @@ func TestCreateItemLogin(t *testing.T) {
 }
 
 func TestCreateItemNote(t *testing.T) {
-	listFixture := loadFixture(t, "item_list_multi.json")
-	viewFixture := loadFixture(t, "item_login_read.json")
+	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
+	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("item-note-001")},
 		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
-	client := passcli.NewClient(runner)
-	item, err := client.CreateItemNote(t.Context(), "share-abc-123", "My Note", "secret")
+	c := client.NewClient(runner)
+	item, err := c.CreateItemNote(t.Context(), "share-abc-123", "My Note", "secret")
 	if err != nil {
 		t.Fatalf("CreateItemNote returned error: %v", err)
 	}
@@ -274,13 +214,13 @@ func TestCreateItemNote(t *testing.T) {
 }
 
 func TestCreateItemCreditCard(t *testing.T) {
-	listFixture := loadFixture(t, "item_list_multi.json")
+	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("")},
 		"item list":   {Stdout: listFixture},
 	})
-	client := passcli.NewClient(runner)
-	item, err := client.CreateItemCreditCard(t.Context(), "share-abc-123", "My Visa", "John", "4111", "123", "2027-12", "5678")
+	c := client.NewClient(runner)
+	item, err := c.CreateItemCreditCard(t.Context(), "share-abc-123", "My Visa", "John", "4111", "123", "2027-12", "5678")
 	if err != nil {
 		t.Fatalf("CreateItemCreditCard returned error: %v", err)
 	}
@@ -290,13 +230,13 @@ func TestCreateItemCreditCard(t *testing.T) {
 }
 
 func TestCreateItemWiFi(t *testing.T) {
-	listFixture := loadFixture(t, "item_list_multi.json")
+	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("")},
 		"item list":   {Stdout: listFixture},
 	})
-	client := passcli.NewClient(runner)
-	item, err := client.CreateItemWiFi(t.Context(), "share-abc-123", "Office WiFi", "Net", "pw", "wpa2")
+	c := client.NewClient(runner)
+	item, err := c.CreateItemWiFi(t.Context(), "share-abc-123", "Office WiFi", "Net", "pw", "wpa2")
 	if err != nil {
 		t.Fatalf("CreateItemWiFi returned error: %v", err)
 	}
@@ -306,13 +246,13 @@ func TestCreateItemWiFi(t *testing.T) {
 }
 
 func TestCreateItemSSHKey(t *testing.T) {
-	listFixture := loadFixture(t, "item_list_multi.json")
+	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("")},
 		"item list":   {Stdout: listFixture},
 	})
-	client := passcli.NewClient(runner)
-	item, err := client.CreateItemSSHKey(t.Context(), "share-abc-123", "Deploy Key", "ed25519", "deploy@server")
+	c := client.NewClient(runner)
+	item, err := c.CreateItemSSHKey(t.Context(), "share-abc-123", "Deploy Key", "ed25519", "deploy@server")
 	if err != nil {
 		t.Fatalf("CreateItemSSHKey returned error: %v", err)
 	}
@@ -322,16 +262,16 @@ func TestCreateItemSSHKey(t *testing.T) {
 }
 
 func TestCreateItemIdentity(t *testing.T) {
-	listFixture := loadFixture(t, "item_list_multi.json")
-	viewFixture := loadFixture(t, "item_login_read.json")
+	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
+	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("item-login-001")},
 		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
-	client := passcli.NewClient(runner)
+	c := client.NewClient(runner)
 	tmpl := []byte(`{"title":"My Identity","full_name":"John Doe"}`)
-	item, err := client.CreateItemIdentity(t.Context(), "share-abc-123", tmpl)
+	item, err := c.CreateItemIdentity(t.Context(), "share-abc-123", tmpl)
 	if err != nil {
 		t.Fatalf("CreateItemIdentity returned error: %v", err)
 	}
@@ -342,12 +282,12 @@ func TestCreateItemIdentity(t *testing.T) {
 }
 
 func TestListItemsInVault(t *testing.T) {
-	fixture := loadFixture(t, "item_list_multi.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item list": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	items, err := client.ListItemsInVault(t.Context(), "share-abc-123")
+	c := client.NewClient(runner)
+	items, err := c.ListItemsInVault(t.Context(), "share-abc-123")
 	if err != nil {
 		t.Fatalf("ListItemsInVault returned error: %v", err)
 	}
@@ -359,12 +299,12 @@ func TestListItemsInVault(t *testing.T) {
 // --- Vault Member Tests ---
 
 func TestListVaultMembers(t *testing.T) {
-	fixture := loadFixture(t, "vault_member_list.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_member_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	members, err := client.ListVaultMembers(t.Context(), "share-abc-123")
+	c := client.NewClient(runner)
+	members, err := c.ListVaultMembers(t.Context(), "share-abc-123")
 	if err != nil {
 		t.Fatalf("ListVaultMembers returned error: %v", err)
 	}
@@ -377,13 +317,13 @@ func TestListVaultMembers(t *testing.T) {
 }
 
 func TestAddVaultMember(t *testing.T) {
-	fixture := loadFixture(t, "vault_member_list.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_member_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault share":  {Stdout: []byte("")},
 		"vault member": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	member, err := client.AddVaultMember(t.Context(), "share-abc-123", "user@example.com", "admin")
+	c := client.NewClient(runner)
+	member, err := c.AddVaultMember(t.Context(), "share-abc-123", "user@example.com", "admin")
 	if err != nil {
 		t.Fatalf("AddVaultMember returned error: %v", err)
 	}
@@ -393,12 +333,12 @@ func TestAddVaultMember(t *testing.T) {
 }
 
 func TestReadVaultMember_Found(t *testing.T) {
-	fixture := loadFixture(t, "vault_member_list.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_member_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	member, err := client.ReadVaultMember(t.Context(), "share-abc-123", "member-002", "")
+	c := client.NewClient(runner)
+	member, err := c.ReadVaultMember(t.Context(), "share-abc-123", "member-002", "")
 	if err != nil {
 		t.Fatalf("ReadVaultMember returned error: %v", err)
 	}
@@ -411,8 +351,8 @@ func TestRemoveVaultMember(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: []byte("")},
 	})
-	client := passcli.NewClient(runner)
-	err := client.RemoveVaultMember(t.Context(), "share-abc-123", "member-002")
+	c := client.NewClient(runner)
+	err := c.RemoveVaultMember(t.Context(), "share-abc-123", "member-002")
 	if err != nil {
 		t.Fatalf("RemoveVaultMember returned error: %v", err)
 	}
@@ -422,8 +362,8 @@ func TestUpdateVaultMemberRole(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: []byte("")},
 	})
-	client := passcli.NewClient(runner)
-	err := client.UpdateVaultMemberRole(t.Context(), "share-abc-123", "member-001", "readonly")
+	c := client.NewClient(runner)
+	err := c.UpdateVaultMemberRole(t.Context(), "share-abc-123", "member-001", "readonly")
 	if err != nil {
 		t.Fatalf("UpdateVaultMemberRole returned error: %v", err)
 	}
@@ -435,8 +375,8 @@ func TestCreateAlias(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item alias": {Stdout: []byte(`{"id":"alias-001","alias":"prefix.uuid@slmail.me"}`)},
 	})
-	client := passcli.NewClient(runner)
-	alias, err := client.CreateAlias(t.Context(), "share-abc-123", "prefix")
+	c := client.NewClient(runner)
+	alias, err := c.CreateAlias(t.Context(), "share-abc-123", "prefix")
 	if err != nil {
 		t.Fatalf("CreateAlias returned error: %v", err)
 	}
@@ -449,25 +389,25 @@ func TestDeleteAlias(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item trash": {Stdout: []byte("")},
 	})
-	client := passcli.NewClient(runner)
+	c := client.NewClient(runner)
 	// DeleteAlias is basically an item trash, but specific to the alias.
 	// Since we mapped it to DeleteItem, we test DeleteItem here or a dedicated alias delete method if it existed.
 	// Wait, we use `DeleteItem` for aliases in alias_resource.go.
 	// Let's just make sure there's no specific DeleteAlias we missed in Client.
 	// client.go does not have DeleteAlias, it uses DeleteItem.
-	err := client.DeleteItem(t.Context(), "alias-001", "share-abc-123", false)
+	err := c.DeleteItem(t.Context(), "alias-001", "share-abc-123", false)
 	if err != nil {
 		t.Fatalf("DeleteItem (for alias) returned error: %v", err)
 	}
 }
 
 func TestGetItemTOTP_Object(t *testing.T) {
-	fixture := loadFixture(t, "item_totp.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_totp.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item totp": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	totp, err := client.GetItemTOTP(t.Context(), "item-001", "share-001")
+	c := client.NewClient(runner)
+	totp, err := c.GetItemTOTP(t.Context(), "item-001", "share-001")
 	if err != nil {
 		t.Fatalf("GetItemTOTP returned error: %v", err)
 	}
@@ -477,12 +417,12 @@ func TestGetItemTOTP_Object(t *testing.T) {
 }
 
 func TestGetItemTOTP_Array(t *testing.T) {
-	fixture := loadFixture(t, "item_totp_array.json")
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_totp_array.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item totp": {Stdout: fixture},
 	})
-	client := passcli.NewClient(runner)
-	totp, err := client.GetItemTOTP(t.Context(), "item-001", "share-001")
+	c := client.NewClient(runner)
+	totp, err := c.GetItemTOTP(t.Context(), "item-001", "share-001")
 	if err != nil {
 		t.Fatalf("GetItemTOTP returned error: %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
 
@@ -47,7 +48,7 @@ func TestAliasRead_NotFound_RemovesFromState(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "item not found"}},
 	})
-	r := &AliasResource{client: passcli.NewClient(runner)}
+	r := &AliasResource{client: client.NewClient(runner)}
 	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
 
 	req := resource.ReadRequest{State: state}
@@ -68,7 +69,7 @@ func TestAliasRead_TransientError_AddsWarning(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Err: &passcli.CLIError{ExitCode: 422, Stderr: "rate limited"}},
 	})
-	r := &AliasResource{client: passcli.NewClient(runner)}
+	r := &AliasResource{client: client.NewClient(runner)}
 	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
 
 	req := resource.ReadRequest{State: state}

@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
 
@@ -41,7 +42,7 @@ func TestVaultRead_NotFound_RemovesFromState(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: []byte(`{"vaults": []}`)},
 	})
-	r := &VaultResource{client: passcli.NewClient(runner)}
+	r := &VaultResource{client: client.NewClient(runner)}
 	state := buildVaultState(t, r, "share-gone", "vault-gone", "Gone")
 
 	req := resource.ReadRequest{State: state}
@@ -62,7 +63,7 @@ func TestVaultRead_Error_AddsDiagnostic(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "internal server error"}},
 	})
-	r := &VaultResource{client: passcli.NewClient(runner)}
+	r := &VaultResource{client: client.NewClient(runner)}
 	state := buildVaultState(t, r, "share-abc-123", "vault-abc-123", "Personal")
 
 	req := resource.ReadRequest{State: state}
@@ -78,7 +79,7 @@ func TestVaultRead_Error_AddsDiagnostic(t *testing.T) {
 // current name does not trigger a vault update CLI call.
 func TestVaultUpdate_SameNameSkipsAPICall(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{})
-	r := &VaultResource{client: passcli.NewClient(runner)}
+	r := &VaultResource{client: client.NewClient(runner)}
 
 	schemaResp := &resource.SchemaResponse{}
 	r.Schema(context.Background(), resource.SchemaRequest{}, schemaResp)
