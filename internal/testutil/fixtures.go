@@ -19,8 +19,10 @@ type VersionRange string
 const (
 	// AnyVersion selects the fixtures shared by every pass-cli version (fixtures/ root).
 	AnyVersion VersionRange = ""
-	// VersionX_2_2_3 selects fixtures for pass-cli <= 2.2.3 (fixtures/X__2_2_3/).
-	VersionX_2_2_3 VersionRange = "X__2_2_3"
+	// Version_X__2_2_3 selects fixtures for pass-cli <= 2.2.3 (fixtures/X__2_2_3/).
+	Version_X__2_2_3 VersionRange = "X__2_2_3"
+	// Version_2_2_4__X selects fixtures for pass-cli >= 2.2.4 (fixtures/2_2_4__X/).
+	Version_2_2_4__X VersionRange = "2_2_4__X"
 )
 
 // fixturesRoot returns the absolute path of internal/testutil/fixtures,
