@@ -91,6 +91,35 @@ func TestReadVault_NotFound(t *testing.T) {
 	}
 }
 
+func TestVersion(t *testing.T) {
+	cases := []struct {
+		in      string
+		want    string
+		wantErr bool
+	}{
+		{"Proton Pass CLI 2.7.1 (cae479b)\n", "v2.7.1", false},
+		{"pass-cli v1.0.0", "v1.0.0", false},
+		{"Proton Pass CLI 3.0.0-beta.1 (abc)", "v3.0.0-beta.1", false},
+		{"Proton Pass CLI 2.7", "v2.7.0", false},
+		{"no version here", "", true},
+		{"", "", true},
+	}
+	for _, tc := range cases {
+		runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+			"--version": {Stdout: []byte(tc.in)},
+		})
+		client := passcli.NewClient(runner)
+		got, err := client.Version(t.Context())
+		if (err != nil) != tc.wantErr {
+			t.Errorf("parseVersion(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("parseVersion(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestHealthCheck_Success(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"test": {Stdout: []byte("Connection successful\n")},
