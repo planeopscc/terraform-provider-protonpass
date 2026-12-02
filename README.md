@@ -4,9 +4,18 @@ Unofficial Terraform Provider to manage items and vaults via the Proton Pass CLI
 
 ## Requirements
 
-- [Terraform](https://developer.hashicorp.com/terraform/downloads) >= 1.11 (Required for `write-only` attribute support)
-- [Go](https://golang.org/doc/install) >= 1.25.5 (For building the provider locally)
+**Required**
+
 - [pass-cli](https://github.com/protonpass/pass-cli) >= 1.5.2 (tested; v2.0.3+ recommended — see [pass-cli compatibility guide](docs/guides/pass-cli-compatibility.md))
+
+**Optional**
+
+- [Terraform](https://developer.hashicorp.com/terraform/downloads) >= 1.11 (Required for `write-only` attribute support)
+
+**For dev**
+
+- [Go](https://golang.org/doc/install) >= 1.25.5 (For building the provider locally)
+- [golangci-lint](https://golangci-lint.run/) (For building the provider locally)
 
 ## Installation
 
