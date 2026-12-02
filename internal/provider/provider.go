@@ -133,6 +133,7 @@ func (p *ProtonPassProvider) Resources(ctx context.Context) []func() resource.Re
 func (p *ProtonPassProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		datasources.NewVaultsDataSource,
+		datasources.NewVaultDataSource,
 		datasources.NewItemsDataSource,
 		datasources.NewItemDataSource,
 		datasources.NewTotpDataSource,
