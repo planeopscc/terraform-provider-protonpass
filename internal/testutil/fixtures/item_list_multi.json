@@ -4,13 +4,8 @@
             "id": "item-login-001",
             "share_id": "share-abc-123",
             "vault_id": "vault-abc-123",
-            "content": {
-                "title": "Database Credentials",
-                "note": "",
-                "item_uuid": "l1",
-                "content": {},
-                "extra_fields": []
-            },
+            "title": "Database Credentials",
+            "item_type": "login",
             "state": "Active",
             "flags": [],
             "create_time": "2025-03-01T09:00:00Z",
@@ -20,13 +15,8 @@
             "id": "item-note-001",
             "share_id": "share-abc-123",
             "vault_id": "vault-abc-123",
-            "content": {
-                "title": "My Note",
-                "note": "",
-                "item_uuid": "n1",
-                "content": {},
-                "extra_fields": []
-            },
+            "title": "My Note",
+            "item_type": "note",
             "state": "Active",
             "flags": [],
             "create_time": "2025-03-01T10:00:00Z",
@@ -36,21 +26,8 @@
             "id": "item-cc-002",
             "share_id": "share-abc-123",
             "vault_id": "vault-abc-123",
-            "content": {
-                "title": "My Visa",
-                "note": "",
-                "item_uuid": "c1",
-                "content": {
-                    "CreditCard": {
-                        "cardholder_name": "John Doe",
-                        "number": "",
-                        "cvv": "",
-                        "expiration_date": "2027-12",
-                        "pin": ""
-                    }
-                },
-                "extra_fields": []
-            },
+            "title": "My Visa",
+            "item_type": "credit_card",
             "state": "Active",
             "flags": [],
             "create_time": "2025-03-01T11:00:00Z",
@@ -60,13 +37,8 @@
             "id": "item-wifi-003",
             "share_id": "share-abc-123",
             "vault_id": "vault-abc-123",
-            "content": {
-                "title": "Office WiFi",
-                "note": "",
-                "item_uuid": "w1",
-                "content": {},
-                "extra_fields": []
-            },
+            "title": "Office WiFi",
+            "item_type": "wifi",
             "state": "Active",
             "flags": [],
             "create_time": "2025-03-01T12:00:00Z",
@@ -76,13 +48,8 @@
             "id": "item-ssh-004",
             "share_id": "share-abc-123",
             "vault_id": "vault-abc-123",
-            "content": {
-                "title": "Deploy Key",
-                "note": "",
-                "item_uuid": "s1",
-                "content": {},
-                "extra_fields": []
-            },
+            "title": "Deploy Key",
+            "item_type": "ssh_key",
             "state": "Active",
             "flags": [],
             "create_time": "2025-03-01T13:00:00Z",
@@ -92,13 +59,8 @@
             "id": "item-id-005",
             "share_id": "share-abc-123",
             "vault_id": "vault-abc-123",
-            "content": {
-                "title": "My Identity",
-                "note": "",
-                "item_uuid": "i1",
-                "content": {},
-                "extra_fields": []
-            },
+            "title": "My Identity",
+            "item_type": "identity",
             "state": "Active",
             "flags": [],
             "create_time": "2025-03-01T14:00:00Z",

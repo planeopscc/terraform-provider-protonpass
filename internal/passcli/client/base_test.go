@@ -282,6 +282,38 @@ func TestListItemsInVault(t *testing.T) {
 	if len(items) != 6 {
 		t.Fatalf("expected 6 items, got %d", len(items))
 	}
+	// Title and type come from the top-level fields of item list.
+	want := []struct{ title, typ string }{
+		{"Database Credentials", "login"},
+		{"My Note", "note"},
+		{"My Visa", "credit-card"},
+		{"Office WiFi", "wifi"},
+		{"Deploy Key", "ssh-key"},
+		{"My Identity", "identity"},
+	}
+	for i, w := range want {
+		if items[i].Title != w.title || items[i].Type != w.typ {
+			t.Errorf("item %d: expected (%q, %q), got (%q, %q)", i, w.title, w.typ, items[i].Title, items[i].Type)
+		}
+	}
+}
+
+func TestListTrashedItems(t *testing.T) {
+	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_trashed.json")
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"item list": {Stdout: fixture},
+	})
+	items, err := client.NewBaseClient(runner).ListTrashedItems(t.Context(), "share-abc-123")
+	if err != nil {
+		t.Fatalf("ListTrashedItems returned error: %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("expected 1 item, got %d", len(items))
+	}
+	// Restore-from-trash matches on title and type.
+	if items[0].Title != "Database Credentials" || items[0].Type != "login" || items[0].State != "Trashed" {
+		t.Errorf("unexpected trashed item: title=%q type=%q state=%q", items[0].Title, items[0].Type, items[0].State)
+	}
 }
 
 // --- Vault Member Tests ---
