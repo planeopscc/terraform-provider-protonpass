@@ -38,46 +38,27 @@ var verifiedStderr = []classifyCase{
 }
 
 func TestClassifyErrors(t *testing.T) {
-	versions := []struct {
-		name      string
-		newClient func(passcli.Runner) client.Client
-		cases     []classifyCase
-	}{
-		{
-			name:      "<=2.2.3",
-			newClient: func(r passcli.Runner) client.Client { return client.NewClientPre224(r) },
-			cases:     verifiedStderr,
-		},
-		{
-			name:      ">=2.2.4",
-			newClient: func(r passcli.Runner) client.Client { return client.NewClient224(r) },
-			cases:     verifiedStderr,
-		},
-	}
 	kinds := []error{passcli.ErrAuth, passcli.ErrNotFound}
-
-	for _, v := range versions {
-		for _, tc := range v.cases {
-			t.Run(v.name+"/"+tc.stderr, func(t *testing.T) {
-				runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-					"vault list": {Err: &passcli.CLIError{ExitCode: 1, Stderr: tc.stderr}},
-				})
-				_, err := v.newClient(runner).ListVaults(t.Context())
-				if err == nil {
-					t.Fatal("expected an error")
-				}
-				for _, kind := range kinds {
-					if got, want := errors.Is(err, kind), kind == tc.want; got != want {
-						t.Errorf("errors.Is(err, %q) = %v, want %v (err: %v)", kind, got, want, err)
-					}
-				}
-				// The original CLI details must stay reachable.
-				var cliErr *passcli.CLIError
-				if !errors.As(err, &cliErr) {
-					t.Errorf("errors.As(err, *CLIError) = false, want true (err: %v)", err)
-				}
+	for _, tc := range verifiedStderr {
+		t.Run(tc.stderr, func(t *testing.T) {
+			runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+				"vault list": {Err: &passcli.CLIError{ExitCode: 1, Stderr: tc.stderr}},
 			})
-		}
+			_, err := client.NewClassifyingClient(runner).ListVaults(t.Context())
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			for _, kind := range kinds {
+				if got, want := errors.Is(err, kind), kind == tc.want; got != want {
+					t.Errorf("errors.Is(err, %q) = %v, want %v (err: %v)", kind, got, want, err)
+				}
+			}
+			// The original CLI details must stay reachable.
+			var cliErr *passcli.CLIError
+			if !errors.As(err, &cliErr) {
+				t.Errorf("errors.As(err, *CLIError) = false, want true (err: %v)", err)
+			}
+		})
 	}
 }
 
@@ -101,7 +82,7 @@ func TestConfirmItemGone(t *testing.T) {
 				"item view": {Err: cliErr(stderr422)},
 				"item list": tt.list,
 			})
-			_, err := client.NewClient224(runner).ReadItem(t.Context(), "item-1", "share-1")
+			_, err := client.NewClassifyingClient(runner).ReadItem(t.Context(), "item-1", "share-1")
 			if got := passcli.IsNotFound(err); got != tt.notFound {
 				t.Errorf("IsNotFound = %v, want %v (err: %v)", got, tt.notFound, err)
 			}

@@ -20,7 +20,6 @@ import (
 )
 
 // Client provides high-level Proton Pass operations on top of pass-cli.
-// Implementations vary depending on the pass-cli version.
 type Client interface {
 	HealthCheck(ctx context.Context) error
 
@@ -54,18 +53,22 @@ type Client interface {
 	CreateItemSSHKeyImport(ctx context.Context, shareID, title, privateKeyPath string) (*passcli.ItemJSON, error)
 }
 
-// baseClient holds the operations shared by all version-specific clients.
-type baseClient struct {
+// MinVersion is the oldest supported pass-cli release.
+const MinVersion = "v2.1.2"
+
+// cliClient implements Client with pass-cli.
+type cliClient struct {
 	runner passcli.Runner
-	// classifyErr turns a raw pass-cli failure into a version-agnostic error
-	// kind (passcli.ErrNotFound, passcli.ErrAuth...). Each version-specific
-	// constructor sets it; nil leaves errors untouched.
+	// classifyErr turns a raw pass-cli failure into an error kind
+	// (passcli.ErrNotFound, passcli.ErrAuth); nil leaves errors untouched.
 	classifyErr func(*passcli.CLIError) error
 }
 
+var _ Client = (*cliClient)(nil)
+
 // run executes pass-cli through the runner and classifies its failures.
 // Every method must call it instead of c.runner.Run.
-func (c *baseClient) run(ctx context.Context, args ...string) ([]byte, error) {
+func (c *cliClient) run(ctx context.Context, args ...string) ([]byte, error) {
 	stdout, _, err := c.runner.Run(ctx, args...)
 	var cliErr *passcli.CLIError
 	if c.classifyErr != nil && errors.As(err, &cliErr) {
@@ -80,9 +83,9 @@ type errorRule struct {
 	fragments []string
 }
 
-// verifiedErrorRules are unambiguous stderr messages, observed on every release
+// errorRules are unambiguous stderr messages, observed on every release
 // from 2.1.2 to 2.8.1. Ambiguous ones are confirmed by confirmItemGone.
-var verifiedErrorRules = []errorRule{
+var errorRules = []errorRule{
 	{passcli.ErrAuth, []string{
 		"requires an authenticated client", // any command without a session
 	}},
@@ -111,7 +114,7 @@ func isAmbiguousNotFound(err error) bool {
 
 // confirmItemGone turns an ambiguous failure into ErrNotFound only when the
 // vault is reported deleted, or lists fine without the item (trashed included).
-func (c *baseClient) confirmItemGone(ctx context.Context, itemID, shareID string, cause error) error {
+func (c *cliClient) confirmItemGone(ctx context.Context, itemID, shareID string, cause error) error {
 	if !isAmbiguousNotFound(cause) {
 		return cause
 	}
@@ -153,16 +156,22 @@ func classifyByStderr(rules []errorRule) func(*passcli.CLIError) error {
 	}
 }
 
-// NewClient detects the pass-cli version and returns the matching Client.
+// NewClient returns a Client after checking the pass-cli version is supported.
 func NewClient(ctx context.Context, runner passcli.Runner) (Client, error) {
 	version, err := Version(ctx, runner)
 	if err != nil {
 		return nil, fmt.Errorf("detecting pass-cli version: %w", err)
 	}
-	if semver.Compare(version, "v2.2.3") <= 0 {
-		return newClientPre224(runner), nil
+	if semver.Compare(version, MinVersion) < 0 {
+		return nil, fmt.Errorf("pass-cli %s is not supported, upgrade to %s or later", version, MinVersion)
 	}
-	return newClient224(runner), nil
+	return &cliClient{runner: runner, classifyErr: classifyByStderr(errorRules)}, nil
+}
+
+// HealthCheck runs `pass-cli info`, which fails without a session.
+func (c *cliClient) HealthCheck(ctx context.Context) error {
+	_, err := c.run(ctx, "info")
+	return err
 }
 
 // versionPattern matches a full MAJOR.MINOR.PATCH version, e.g. in
@@ -186,7 +195,7 @@ func Version(ctx context.Context, runner passcli.Runner) (string, error) {
 // --- Vault operations ---
 
 // ListVaults returns all vaults.
-func (c *baseClient) ListVaults(ctx context.Context) ([]passcli.VaultJSON, error) {
+func (c *cliClient) ListVaults(ctx context.Context) ([]passcli.VaultJSON, error) {
 	stdout, err := c.run(ctx, "vault", "list", "--output=json")
 	if err != nil {
 		return nil, err
@@ -201,7 +210,7 @@ func (c *baseClient) ListVaults(ctx context.Context) ([]passcli.VaultJSON, error
 }
 
 // CreateVault creates a new vault and returns its details.
-func (c *baseClient) CreateVault(ctx context.Context, name string) (*passcli.VaultJSON, error) {
+func (c *cliClient) CreateVault(ctx context.Context, name string) (*passcli.VaultJSON, error) {
 	// vault create prints the new share ID; names are not unique.
 	stdout, err := c.run(ctx, "vault", "create", "--name="+name)
 	if err != nil {
@@ -215,7 +224,7 @@ func (c *baseClient) CreateVault(ctx context.Context, name string) (*passcli.Vau
 }
 
 // ReadVault reads a vault by share ID.
-func (c *baseClient) ReadVault(ctx context.Context, shareID string) (*passcli.VaultJSON, error) {
+func (c *cliClient) ReadVault(ctx context.Context, shareID string) (*passcli.VaultJSON, error) {
 	vaults, err := c.ListVaults(ctx)
 	if err != nil {
 		return nil, err
@@ -229,7 +238,7 @@ func (c *baseClient) ReadVault(ctx context.Context, shareID string) (*passcli.Va
 }
 
 // UpdateVault renames a vault.
-func (c *baseClient) UpdateVault(ctx context.Context, shareID, newName string) error {
+func (c *cliClient) UpdateVault(ctx context.Context, shareID, newName string) error {
 	_, err := c.run(ctx, "vault", "update", "--share-id="+shareID, "--name="+newName)
 	if err != nil {
 		return fmt.Errorf("failed to rename vault: %w", err)
@@ -238,7 +247,7 @@ func (c *baseClient) UpdateVault(ctx context.Context, shareID, newName string) e
 }
 
 // DeleteVault deletes a vault.
-func (c *baseClient) DeleteVault(ctx context.Context, shareID string) error {
+func (c *cliClient) DeleteVault(ctx context.Context, shareID string) error {
 	_, err := c.run(ctx, "vault", "delete", "--share-id="+shareID)
 	if err != nil && isAmbiguousNotFound(err) {
 		// Gone only if the session no longer lists it.
@@ -255,7 +264,7 @@ func (c *baseClient) DeleteVault(ctx context.Context, shareID string) error {
 // --- Vault Member operations ---
 
 // AddVaultMember invites a user to a vault.
-func (c *baseClient) AddVaultMember(ctx context.Context, shareID, email, role string) (*passcli.VaultMemberJSON, error) {
+func (c *cliClient) AddVaultMember(ctx context.Context, shareID, email, role string) (*passcli.VaultMemberJSON, error) {
 	_, err := c.run(ctx, "vault", "share", "--share-id="+shareID, "--role="+role, email)
 	if err != nil {
 		if strings.Contains(err.Error(), "InvalidValue") || strings.Contains(err.Error(), "NotAllowed") {
@@ -285,7 +294,7 @@ func (c *baseClient) AddVaultMember(ctx context.Context, shareID, email, role st
 }
 
 // ListVaultMembers gets all members of a vault.
-func (c *baseClient) ListVaultMembers(ctx context.Context, shareID string) ([]passcli.VaultMemberJSON, error) {
+func (c *cliClient) ListVaultMembers(ctx context.Context, shareID string) ([]passcli.VaultMemberJSON, error) {
 	stdout, err := c.run(ctx, "vault", "member", "list", "--share-id="+shareID, "--output=json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list members for vault %q: %w", shareID, err)
@@ -300,7 +309,7 @@ func (c *baseClient) ListVaultMembers(ctx context.Context, shareID string) ([]pa
 }
 
 // ReadVaultMember finds a specific member by their share ID or email.
-func (c *baseClient) ReadVaultMember(ctx context.Context, shareID, memberShareID, email string) (*passcli.VaultMemberJSON, error) {
+func (c *cliClient) ReadVaultMember(ctx context.Context, shareID, memberShareID, email string) (*passcli.VaultMemberJSON, error) {
 	members, err := c.ListVaultMembers(ctx, shareID)
 	if err != nil {
 		return nil, err
@@ -325,7 +334,7 @@ func (c *baseClient) ReadVaultMember(ctx context.Context, shareID, memberShareID
 }
 
 // RemoveVaultMember removes a user from a vault.
-func (c *baseClient) RemoveVaultMember(ctx context.Context, shareID, memberShareID string) error {
+func (c *cliClient) RemoveVaultMember(ctx context.Context, shareID, memberShareID string) error {
 	if strings.HasPrefix(memberShareID, "pending-") {
 		// We cannot delete a pending invite via the CLI currently
 		tflog.Warn(ctx, "Skipping deletion of pending vault invite", map[string]interface{}{
@@ -348,7 +357,7 @@ func (c *baseClient) RemoveVaultMember(ctx context.Context, shareID, memberShare
 }
 
 // UpdateVaultMemberRole updates a user's role on a vault.
-func (c *baseClient) UpdateVaultMemberRole(ctx context.Context, shareID, memberShareID, role string) error {
+func (c *cliClient) UpdateVaultMemberRole(ctx context.Context, shareID, memberShareID, role string) error {
 	if strings.HasPrefix(memberShareID, "pending-") {
 		tflog.Warn(ctx, "Skipping role update for pending vault invite", map[string]interface{}{
 			"member_share_id": memberShareID,
@@ -364,7 +373,7 @@ func (c *baseClient) UpdateVaultMemberRole(ctx context.Context, shareID, memberS
 }
 
 // GetItemTOTP retrieves the current TOTP code for an item.
-func (c *baseClient) GetItemTOTP(ctx context.Context, itemID, shareID string) (*passcli.ItemTOTPJSON, error) {
+func (c *cliClient) GetItemTOTP(ctx context.Context, itemID, shareID string) (*passcli.ItemTOTPJSON, error) {
 	args := []string{"item", "totp",
 		"--item-id=" + itemID,
 		"--share-id=" + shareID,
@@ -395,7 +404,7 @@ func (c *baseClient) GetItemTOTP(ctx context.Context, itemID, shareID string) (*
 }
 
 // CreateAlias creates a new Hide-My-Email alias.
-func (c *baseClient) CreateAlias(ctx context.Context, shareID, prefix string) (*passcli.AliasCreateJSON, error) {
+func (c *cliClient) CreateAlias(ctx context.Context, shareID, prefix string) (*passcli.AliasCreateJSON, error) {
 	args := []string{"item", "alias", "create",
 		"--share-id=" + shareID,
 		"--prefix=" + prefix,
@@ -418,7 +427,7 @@ func (c *baseClient) CreateAlias(ctx context.Context, shareID, prefix string) (*
 // --- Item operations ---
 
 // ListItemsInVault lists the active items of a vault (item list includes trashed ones by default).
-func (c *baseClient) ListItemsInVault(ctx context.Context, shareID string) ([]passcli.ItemJSON, error) {
+func (c *cliClient) ListItemsInVault(ctx context.Context, shareID string) ([]passcli.ItemJSON, error) {
 	stdout, err := c.run(ctx, "item", "list", "--share-id="+shareID, "--filter-state=active", "--output=json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list items: %w", err)
@@ -438,7 +447,7 @@ func (c *baseClient) ListItemsInVault(ctx context.Context, shareID string) ([]pa
 
 // GetItem returns the full raw JSON for a single item.
 // It can use either itemID or title (title is less reliable if duplicates exist, but useful right after creation).
-func (c *baseClient) GetItem(ctx context.Context, itemID, title, shareID string) (*passcli.ItemRawJSON, error) {
+func (c *cliClient) GetItem(ctx context.Context, itemID, title, shareID string) (*passcli.ItemRawJSON, error) {
 	var args []string
 	if itemID != "" {
 		uri := fmt.Sprintf("pass://%s/%s", shareID, itemID)
@@ -463,7 +472,7 @@ func (c *baseClient) GetItem(ctx context.Context, itemID, title, shareID string)
 
 // readCreatedItem reads back the item whose ID `item create` prints on stdout.
 // If the read fails, it still returns the ID so the caller can track the item.
-func (c *baseClient) readCreatedItem(ctx context.Context, stdout []byte, shareID, kind string) (*passcli.ItemJSON, error) {
+func (c *cliClient) readCreatedItem(ctx context.Context, stdout []byte, shareID, kind string) (*passcli.ItemJSON, error) {
 	itemID := strings.TrimSpace(string(stdout))
 	if itemID == "" || strings.ContainsAny(itemID, " \t\n") {
 		return nil, fmt.Errorf("pass-cli printed no item ID after creating %s item", kind)
@@ -476,7 +485,7 @@ func (c *baseClient) readCreatedItem(ctx context.Context, stdout []byte, shareID
 }
 
 // CreateItemLogin creates a new login item.
-func (c *baseClient) CreateItemLogin(ctx context.Context, shareID, title, username, password, email string, urls []string) (*passcli.ItemJSON, error) {
+func (c *cliClient) CreateItemLogin(ctx context.Context, shareID, title, username, password, email string, urls []string) (*passcli.ItemJSON, error) {
 	args := []string{"item", "create", "login",
 		"--share-id=" + shareID,
 		"--title=" + title,
@@ -501,7 +510,7 @@ func (c *baseClient) CreateItemLogin(ctx context.Context, shareID, title, userna
 }
 
 // ReadItem reads an item by ID and share ID. Works for all item types.
-func (c *baseClient) ReadItem(ctx context.Context, itemID, shareID string) (*passcli.ItemJSON, error) {
+func (c *cliClient) ReadItem(ctx context.Context, itemID, shareID string) (*passcli.ItemJSON, error) {
 	uri := fmt.Sprintf("pass://%s/%s", shareID, itemID)
 	stdout, err := c.run(ctx, "item", "view", "--output=json", "--", uri)
 	if err != nil {
@@ -524,7 +533,7 @@ func (c *baseClient) ReadItem(ctx context.Context, itemID, shareID string) (*pas
 }
 
 // UpdateItem updates an existing item using --field key=value pairs. Works for all item types.
-func (c *baseClient) UpdateItem(ctx context.Context, itemID, shareID string, fields map[string]string) error {
+func (c *cliClient) UpdateItem(ctx context.Context, itemID, shareID string, fields map[string]string) error {
 	args := []string{"item", "update",
 		"--share-id=" + shareID,
 		"--item-id=" + itemID,
@@ -541,7 +550,7 @@ func (c *baseClient) UpdateItem(ctx context.Context, itemID, shareID string, fie
 }
 
 // DeleteItem moves an item to the trash or deletes it permanently.
-func (c *baseClient) DeleteItem(ctx context.Context, itemID, shareID string, destroyPermanently bool) error {
+func (c *cliClient) DeleteItem(ctx context.Context, itemID, shareID string, destroyPermanently bool) error {
 	cmd := "trash"
 	if destroyPermanently {
 		cmd = "delete"
@@ -557,7 +566,7 @@ func (c *baseClient) DeleteItem(ctx context.Context, itemID, shareID string, des
 // --- Item Note operations ---
 
 // CreateItemNote creates a new note item.
-func (c *baseClient) CreateItemNote(ctx context.Context, shareID, title, note string) (*passcli.ItemJSON, error) {
+func (c *cliClient) CreateItemNote(ctx context.Context, shareID, title, note string) (*passcli.ItemJSON, error) {
 	args := []string{"item", "create", "note",
 		"--share-id=" + shareID,
 		"--title=" + title,
@@ -575,7 +584,7 @@ func (c *baseClient) CreateItemNote(ctx context.Context, shareID, title, note st
 // --- Item Credit Card operations ---
 
 // CreateItemCreditCard creates a new credit card item.
-func (c *baseClient) CreateItemCreditCard(ctx context.Context, shareID, title, cardholderName, cardNumber, cvv, expirationDate, pin string) (*passcli.ItemJSON, error) {
+func (c *cliClient) CreateItemCreditCard(ctx context.Context, shareID, title, cardholderName, cardNumber, cvv, expirationDate, pin string) (*passcli.ItemJSON, error) {
 	args := []string{"item", "create", "credit-card",
 		"--share-id=" + shareID,
 		"--title=" + title,
@@ -605,7 +614,7 @@ func (c *baseClient) CreateItemCreditCard(ctx context.Context, shareID, title, c
 // --- Item WiFi operations ---
 
 // CreateItemWiFi creates a new WiFi item.
-func (c *baseClient) CreateItemWiFi(ctx context.Context, shareID, title, ssid, password, security string) (*passcli.ItemJSON, error) {
+func (c *cliClient) CreateItemWiFi(ctx context.Context, shareID, title, ssid, password, security string) (*passcli.ItemJSON, error) {
 	args := []string{"item", "create", "wifi",
 		"--share-id=" + shareID,
 		"--title=" + title,
@@ -629,7 +638,7 @@ func (c *baseClient) CreateItemWiFi(ctx context.Context, shareID, title, ssid, p
 // --- Item Identity operations ---
 
 // CreateItemIdentity creates a new identity item from a JSON template.
-func (c *baseClient) CreateItemIdentity(ctx context.Context, shareID string, templateJSON []byte) (*passcli.ItemJSON, error) {
+func (c *cliClient) CreateItemIdentity(ctx context.Context, shareID string, templateJSON []byte) (*passcli.ItemJSON, error) {
 	tmpFile, err := passcli.WriteTempFile("protonpass-identity-*.json", templateJSON)
 	if err != nil {
 		return nil, err
@@ -656,7 +665,7 @@ func (c *baseClient) CreateItemIdentity(ctx context.Context, shareID string, tem
 // --- Item SSH Key operations ---
 
 // CreateItemSSHKey creates a new SSH key item.
-func (c *baseClient) CreateItemSSHKey(ctx context.Context, shareID, title, keyType, comment string) (*passcli.ItemJSON, error) {
+func (c *cliClient) CreateItemSSHKey(ctx context.Context, shareID, title, keyType, comment string) (*passcli.ItemJSON, error) {
 	args := []string{"item", "create", "ssh-key", "generate",
 		"--share-id=" + shareID,
 		"--title=" + title,
@@ -675,7 +684,7 @@ func (c *baseClient) CreateItemSSHKey(ctx context.Context, shareID, title, keyTy
 }
 
 // CreateItemSSHKeyImport imports an SSH key from a private key file.
-func (c *baseClient) CreateItemSSHKeyImport(ctx context.Context, shareID, title, privateKeyPath string) (*passcli.ItemJSON, error) {
+func (c *cliClient) CreateItemSSHKeyImport(ctx context.Context, shareID, title, privateKeyPath string) (*passcli.ItemJSON, error) {
 	stdout, err := c.run(ctx, "item", "create", "ssh-key", "import",
 		"--share-id="+shareID,
 		"--title="+title,
