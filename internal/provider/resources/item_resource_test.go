@@ -244,7 +244,7 @@ func TestItemCreate_ReadBackFailureKeepsItemInState(t *testing.T) {
 		"item create": {Stdout: []byte("item-new-001\n")},
 		"item view":   {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: network down"}},
 	})
-	r := &ItemResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	r := &ItemResource{client: testutil.NewFakeClient(t, runner)}
 	schemaResp := &resource.SchemaResponse{}
 	r.Schema(ctx, resource.SchemaRequest{}, schemaResp)
 

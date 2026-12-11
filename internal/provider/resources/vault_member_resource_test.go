@@ -43,7 +43,7 @@ func TestVaultMemberRead_NotFound_RemovesFromState(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: []byte(`[]`)},
 	})
-	r := &VaultMemberResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	r := &VaultMemberResource{client: testutil.NewFakeClient(t, runner)}
 	state := buildVaultMemberState(t, r, "share-abc-123", "user@example.com", "viewer", "member-gone")
 
 	req := resource.ReadRequest{State: state}
@@ -65,7 +65,7 @@ func TestVaultMemberDelete_NotFound_IsIdempotent(t *testing.T) {
 		"vault member remove": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error removing vault member\nCaused by:\n    0: Error getting share\n    1: Share with id share-abc-123 not found"}},
 		"vault member list":   {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error retrieving vault members\nCaused by:\n    0: Error fetching share members\n    1: Could not perform operation. Reason: DeletedShare"}},
 	})
-	r := &VaultMemberResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	r := &VaultMemberResource{client: testutil.NewFakeClient(t, runner)}
 	state := buildVaultMemberState(t, r, "share-abc-123", "user@example.com", "viewer", "member-001")
 
 	req := resource.DeleteRequest{State: state}
@@ -83,7 +83,7 @@ func TestVaultMemberUpdate_RoleChange(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: nil},
 	})
-	r := &VaultMemberResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	r := &VaultMemberResource{client: testutil.NewFakeClient(t, runner)}
 
 	schemaResp := &resource.SchemaResponse{}
 	r.Schema(context.Background(), resource.SchemaRequest{}, schemaResp)
