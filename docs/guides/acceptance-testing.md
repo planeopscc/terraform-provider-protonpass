@@ -63,7 +63,7 @@ PASS_CLI_VERSIONS="2.1.2 2.2.4 latest" make testacc-versions
 |---|---|---|---|
 | `TF_ACC` | **Yes** | — | Set to any non-empty value to enable acceptance tests. |
 | `PROTONPASS_ACC_CLI_PATH` | No | `pass-cli` | Path to the `pass-cli` binary, if not in `PATH`. |
-| `PROTONPASS_ACC_VAULT_NAME` | With a PAT | — | Existing vault to create test items in. Personal Access Token sessions cannot create vaults; the vault tests are then skipped or fail. |
+| `PROTONPASS_ACC_VAULT_NAME` | With a PAT | — | Existing vault to create test items in. Personal Access Token sessions cannot create vaults, so the vault tests are skipped. |
 | `TF_ACC_TERRAFORM_PATH` | With OpenTofu | — | Path to the `tofu` binary. |
 | `TF_ACC_PROVIDER_HOST` | With OpenTofu | `registry.terraform.io` | Set to `registry.opentofu.org`. |
 | `PASS_CLI_VERSIONS` | No | `2.1.2 latest` | Releases tested by `make testacc-versions`. |
