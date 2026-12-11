@@ -427,18 +427,13 @@ func (c *baseClient) GetItem(ctx context.Context, itemID, title, shareID string)
 	return &resp.Item, nil
 }
 
-// findItemByTitle finds a newly created item in the vault by title.
-func (c *baseClient) findItemByTitle(ctx context.Context, shareID, title string) (*passcli.ItemJSON, error) {
-	items, err := c.ListItemsInVault(ctx, shareID)
-	if err != nil {
-		return nil, err
+// readCreatedItem reads back the item whose ID `item create` prints on stdout.
+func (c *baseClient) readCreatedItem(ctx context.Context, stdout []byte, shareID, kind string) (*passcli.ItemJSON, error) {
+	itemID := strings.TrimSpace(string(stdout))
+	if itemID == "" {
+		return nil, fmt.Errorf("pass-cli printed no item ID after creating %s item", kind)
 	}
-	for _, item := range items {
-		if item.Title == title {
-			return &item, nil
-		}
-	}
-	return nil, fmt.Errorf("item %q in vault %q after creation: %w", title, shareID, passcli.ErrNotFound)
+	return c.ReadItem(ctx, itemID, shareID)
 }
 
 // CreateItemLogin creates a new login item.
@@ -459,11 +454,11 @@ func (c *baseClient) CreateItemLogin(ctx context.Context, shareID, title, userna
 	for _, u := range urls {
 		args = append(args, "--url="+u)
 	}
-	_, err := c.run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create login item: %w", err)
 	}
-	return c.findItemByTitle(ctx, shareID, title)
+	return c.readCreatedItem(ctx, stdout, shareID, "login")
 }
 
 // ReadItem reads an item by ID and share ID. Works for all item types.
@@ -536,11 +531,7 @@ func (c *baseClient) CreateItemNote(ctx context.Context, shareID, title, note st
 	if err != nil {
 		return nil, fmt.Errorf("failed to create note item: %w", err)
 	}
-	itemID := strings.TrimSpace(string(stdout))
-	if itemID == "" {
-		return nil, fmt.Errorf("failed to get item ID after create note")
-	}
-	return c.ReadItem(ctx, itemID, shareID)
+	return c.readCreatedItem(ctx, stdout, shareID, "note")
 }
 
 // --- Item Credit Card operations ---
@@ -566,11 +557,11 @@ func (c *baseClient) CreateItemCreditCard(ctx context.Context, shareID, title, c
 	if pin != "" {
 		args = append(args, "--pin="+pin)
 	}
-	_, err := c.run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create credit card item: %w", err)
 	}
-	return c.findItemByTitle(ctx, shareID, title)
+	return c.readCreatedItem(ctx, stdout, shareID, "credit card")
 }
 
 // --- Item WiFi operations ---
@@ -590,11 +581,11 @@ func (c *baseClient) CreateItemWiFi(ctx context.Context, shareID, title, ssid, p
 	if security != "" {
 		args = append(args, "--security="+security)
 	}
-	_, err := c.run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create WiFi item: %w", err)
 	}
-	return c.findItemByTitle(ctx, shareID, title)
+	return c.readCreatedItem(ctx, stdout, shareID, "WiFi")
 }
 
 // --- Item Identity operations ---
@@ -621,12 +612,7 @@ func (c *baseClient) CreateItemIdentity(ctx context.Context, shareID string, tem
 		return nil, fmt.Errorf("failed to create identity item: %w", err)
 	}
 
-	itemID := strings.TrimSpace(string(stdout))
-	if itemID == "" {
-		return nil, fmt.Errorf("failed to parse identity creation response: empty output")
-	}
-
-	return c.ReadItem(ctx, itemID, shareID)
+	return c.readCreatedItem(ctx, stdout, shareID, "identity")
 }
 
 // --- Item SSH Key operations ---
@@ -643,16 +629,16 @@ func (c *baseClient) CreateItemSSHKey(ctx context.Context, shareID, title, keyTy
 	if comment != "" {
 		args = append(args, "--comment="+comment)
 	}
-	_, err := c.run(ctx, args...)
+	stdout, err := c.run(ctx, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate SSH key item: %w", err)
 	}
-	return c.findItemByTitle(ctx, shareID, title)
+	return c.readCreatedItem(ctx, stdout, shareID, "SSH key")
 }
 
 // CreateItemSSHKeyImport imports an SSH key from a private key file.
 func (c *baseClient) CreateItemSSHKeyImport(ctx context.Context, shareID, title, privateKeyPath string) (*passcli.ItemJSON, error) {
-	_, err := c.run(ctx, "item", "create", "ssh-key", "import",
+	stdout, err := c.run(ctx, "item", "create", "ssh-key", "import",
 		"--share-id="+shareID,
 		"--title="+title,
 		"--from-private-key="+privateKeyPath,
@@ -660,5 +646,5 @@ func (c *baseClient) CreateItemSSHKeyImport(ctx context.Context, shareID, title,
 	if err != nil {
 		return nil, fmt.Errorf("failed to import SSH key item: %w", err)
 	}
-	return c.findItemByTitle(ctx, shareID, title)
+	return c.readCreatedItem(ctx, stdout, shareID, "SSH key")
 }

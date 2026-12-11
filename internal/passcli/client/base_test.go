@@ -177,30 +177,67 @@ func TestDeleteItem(t *testing.T) {
 	}
 }
 
-func TestCreateItemLogin(t *testing.T) {
-	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
+// No "item list" response: create must not look items up by title.
+func TestCreateItemReadsIDFromStdout(t *testing.T) {
 	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"item create": {Stdout: []byte("item-login-001")},
-		"item list":   {Stdout: listFixture},
-		"item view":   {Stdout: viewFixture},
-	})
-	c := client.NewBaseClient(runner)
-	item, err := c.CreateItemLogin(t.Context(), "share-abc-123", "Database Credentials", "admin", "secret", "https://db.local", nil)
-	if err != nil {
-		t.Fatalf("CreateItemLogin returned error: %v", err)
+	const shareID, itemID = "share-abc-123", "item-login-001"
+
+	tests := []struct {
+		name   string
+		create func(c client.Client) (*passcli.ItemJSON, error)
+	}{
+		{"login", func(c client.Client) (*passcli.ItemJSON, error) {
+			return c.CreateItemLogin(t.Context(), shareID, "Database Credentials", "admin", "secret", "", nil)
+		}},
+		{"credit-card", func(c client.Client) (*passcli.ItemJSON, error) {
+			return c.CreateItemCreditCard(t.Context(), shareID, "My Visa", "John", "4111", "123", "2027-12", "5678")
+		}},
+		{"wifi", func(c client.Client) (*passcli.ItemJSON, error) {
+			return c.CreateItemWiFi(t.Context(), shareID, "Office WiFi", "Net", "pw", "wpa2")
+		}},
+		{"ssh-key generate", func(c client.Client) (*passcli.ItemJSON, error) {
+			return c.CreateItemSSHKey(t.Context(), shareID, "Deploy Key", "ed25519", "deploy@server")
+		}},
+		{"ssh-key import", func(c client.Client) (*passcli.ItemJSON, error) {
+			return c.CreateItemSSHKeyImport(t.Context(), shareID, "Imported Key", "/tmp/key")
+		}},
 	}
-	if item.Title != "Database Credentials" {
-		t.Errorf("expected 'Database Credentials', got %q", item.Title)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+				"item create": {Stdout: []byte(itemID + "\n")},
+				"item view":   {Stdout: viewFixture},
+			})
+			item, err := tt.create(client.NewBaseClient(runner))
+			if err != nil {
+				t.Fatalf("create returned error: %v", err)
+			}
+			if item.ItemID != itemID {
+				t.Errorf("expected item ID %q, got %q", itemID, item.ItemID)
+			}
+			last := runner.Calls[len(runner.Calls)-1].Args
+			wantURI := "pass://" + shareID + "/" + itemID
+			if last[len(last)-1] != wantURI {
+				t.Errorf("expected item view of %q, got args %v", wantURI, last)
+			}
+		})
+	}
+}
+
+func TestCreateItemEmptyStdout(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"item create": {Stdout: []byte("  \n")},
+	})
+	_, err := client.NewBaseClient(runner).CreateItemWiFi(t.Context(), "share-abc-123", "Office WiFi", "Net", "pw", "wpa2")
+	if err == nil {
+		t.Fatal("expected an error when pass-cli prints no item ID")
 	}
 }
 
 func TestCreateItemNote(t *testing.T) {
-	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
 	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("item-note-001")},
-		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
 	c := client.NewBaseClient(runner)
@@ -214,60 +251,10 @@ func TestCreateItemNote(t *testing.T) {
 	}
 }
 
-func TestCreateItemCreditCard(t *testing.T) {
-	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"item create": {Stdout: []byte("")},
-		"item list":   {Stdout: listFixture},
-	})
-	c := client.NewBaseClient(runner)
-	item, err := c.CreateItemCreditCard(t.Context(), "share-abc-123", "My Visa", "John", "4111", "123", "2027-12", "5678")
-	if err != nil {
-		t.Fatalf("CreateItemCreditCard returned error: %v", err)
-	}
-	if item.Title != "My Visa" {
-		t.Errorf("expected 'My Visa', got %q", item.Title)
-	}
-}
-
-func TestCreateItemWiFi(t *testing.T) {
-	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"item create": {Stdout: []byte("")},
-		"item list":   {Stdout: listFixture},
-	})
-	c := client.NewBaseClient(runner)
-	item, err := c.CreateItemWiFi(t.Context(), "share-abc-123", "Office WiFi", "Net", "pw", "wpa2")
-	if err != nil {
-		t.Fatalf("CreateItemWiFi returned error: %v", err)
-	}
-	if item.Title != "Office WiFi" {
-		t.Errorf("expected 'Office WiFi', got %q", item.Title)
-	}
-}
-
-func TestCreateItemSSHKey(t *testing.T) {
-	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
-	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"item create": {Stdout: []byte("")},
-		"item list":   {Stdout: listFixture},
-	})
-	c := client.NewBaseClient(runner)
-	item, err := c.CreateItemSSHKey(t.Context(), "share-abc-123", "Deploy Key", "ed25519", "deploy@server")
-	if err != nil {
-		t.Fatalf("CreateItemSSHKey returned error: %v", err)
-	}
-	if item.Title != "Deploy Key" {
-		t.Errorf("expected 'Deploy Key', got %q", item.Title)
-	}
-}
-
 func TestCreateItemIdentity(t *testing.T) {
-	listFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
 	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("item-login-001")},
-		"item list":   {Stdout: listFixture},
 		"item view":   {Stdout: viewFixture},
 	})
 	c := client.NewBaseClient(runner)
