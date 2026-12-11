@@ -20,7 +20,8 @@ import (
 
 const loginAddr = "protonpass_item.login"
 
-func testAccLoginConfig(t *testing.T, title, username, password, email, url string) string {
+// urls is an HCL list literal.
+func testAccLoginConfig(t *testing.T, title, username, password, email, urls string) string {
 	return testAccVault(t) + fmt.Sprintf(`
 resource "protonpass_item" "login" {
   share_id            = local.share_id
@@ -29,10 +30,10 @@ resource "protonpass_item" "login" {
   username            = %q
   password            = %q
   email               = %q
-  urls                = [%q]
+  urls                = %s
   destroy_permanently = true
 }
-`, title, username, password, email, url)
+`, title, username, password, email, urls)
 }
 
 // testAccItemImportID returns "share_id:item_id" for addr.
@@ -69,7 +70,7 @@ func TestAccItemLogin(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProviders,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccLoginConfig(t, title, "user-1", "pass-1", "a@example.com", "https://a.example.com"),
+				Config: testAccLoginConfig(t, title, "user-1", "pass-1", "a@example.com", `["https://a.example.com"]`),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("title"), knownvalue.StringExact(title)),
 					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("username"), knownvalue.StringExact("user-1")),
@@ -81,7 +82,7 @@ func TestAccItemLogin(t *testing.T) {
 				Check: testAccSaveItemIDs(loginAddr, &ids),
 			},
 			{
-				Config: testAccLoginConfig(t, title+"-2", "user-2", "pass-2", "b@example.com", "https://a.example.com"),
+				Config: testAccLoginConfig(t, title+"-2", "user-2", "pass-2", "b@example.com", `["https://b.example.com", "https://c.example.com"]`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(loginAddr, plancheck.ResourceActionUpdate)},
 				},
@@ -90,7 +91,20 @@ func TestAccItemLogin(t *testing.T) {
 					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("username"), knownvalue.StringExact("user-2")),
 					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("password"), knownvalue.StringExact("pass-2")),
 					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("email"), knownvalue.StringExact("b@example.com")),
+					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("urls"), knownvalue.ListExact([]knownvalue.Check{
+						knownvalue.StringExact("https://b.example.com"), knownvalue.StringExact("https://c.example.com"),
+					})),
 				},
+			},
+			{
+				Config:           testAccLoginConfig(t, title+"-2", "user-2", "pass-2", "b@example.com", `[]`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(loginAddr, plancheck.ResourceActionUpdate)}},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("urls"), knownvalue.ListSizeExact(0)),
+				},
+			},
+			{
+				Config: testAccLoginConfig(t, title+"-2", "user-2", "pass-2", "b@example.com", `["https://b.example.com", "https://c.example.com"]`),
 			},
 			{
 				ResourceName:                         loginAddr,
@@ -103,7 +117,7 @@ func TestAccItemLogin(t *testing.T) {
 			},
 			{
 				PreConfig:          testAccDeleteItemOutOfBand(t, &ids),
-				Config:             testAccLoginConfig(t, title+"-2", "user-2", "pass-2", "b@example.com", "https://a.example.com"),
+				Config:             testAccLoginConfig(t, title+"-2", "user-2", "pass-2", "b@example.com", `["https://b.example.com", "https://c.example.com"]`),
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: true,
 			},
