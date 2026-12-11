@@ -34,7 +34,7 @@ resource "protonpass_alias" "example" {
 
 ### Read-Only
 
-- `alias` (String) The fully generated email address alias provided by Proton Pass.
+- `alias` (String) The fully generated email address alias provided by Proton Pass. Read back on import only with pass-cli >= 2.4.0.
 - `id` (String) The unique identifier of the alias item.
 
 ## Import

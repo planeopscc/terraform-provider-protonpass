@@ -16,6 +16,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
+	"golang.org/x/mod/semver"
+
 	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
 
@@ -32,6 +34,11 @@ resource "protonpass_alias" "test" {
 }
 `, prefix)
 	var shareID, id string
+	importIgnore := []string{"prefix", "destroy_permanently"}
+	// pass-cli < 2.4.0 does not return the alias address on item view.
+	if semver.Compare(testAccCLIVersion(t), "v2.4.0") < 0 {
+		importIgnore = append(importIgnore, "alias")
+	}
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProviders,
@@ -54,7 +61,7 @@ resource "protonpass_alias" "test" {
 				ImportStateVerify: true,
 				ImportStateIdFunc: func(*terraform.State) (string, error) { return shareID + ":" + id, nil },
 				// prefix cannot be read back; destroy_permanently is Terraform-only.
-				ImportStateVerifyIgnore: []string{"prefix", "destroy_permanently"},
+				ImportStateVerifyIgnore: importIgnore,
 			},
 			{
 				// Importing with a config must not replace the alias.
