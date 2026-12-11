@@ -5,7 +5,6 @@ package client_test
 
 import (
 	"errors"
-	"slices"
 	"testing"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
@@ -23,20 +22,18 @@ type classifyCase struct {
 var verifiedStderr = []classifyCase{
 	// No session.
 	{"ERROR pass-cli/src/main.rs:329: Command is not logout there is no session\nError: This operation requires an authenticated client", passcli.ErrAuth},
-	// Deleted vault.
-	{"Error: Error updating vault\nCaused by:\n    0: Error getting share\n    1: Share with id abc not found", passcli.ErrNotFound},
+	// Deleted vault, stated explicitly.
 	{"Error: Error listing items\nCaused by:\n    0: Error fetching items\n    1: Could not perform operation. Reason: DeletedShare", passcli.ErrNotFound},
 	{"Error: Error retrieving vault members\nCaused by:\n    0: Error fetching share members\n    1: Could not perform operation. Reason: DeletedShare", passcli.ErrNotFound},
-	// Deleted item.
-	{"Error: Error retrieving item\nCaused by:\n    0: Error retrieving item by id\n    1: Error fetching item\n    2: Invalid status code: 422 Unprocessable Entity", passcli.ErrNotFound},
-	{"Error: Error deleting item\nCaused by:\n    0: Error fetching item\n    1: Invalid status code: 422 Unprocessable Entity", passcli.ErrNotFound},
-	// Unknown item or title.
-	{"Error: Error retrieving item\nCaused by:\n    0: Error finding item by name\n    1: Error finding vault by name\n    2: Could not find vault abc", passcli.ErrNotFound},
 	{"Error: No item found with title: my-title", passcli.ErrNotFound},
-	// Only seen with fabricated IDs: left unclassified.
+	// Ambiguous: only classified after confirmation (see TestConfirmItemGone).
+	{"Error: Error updating vault\nCaused by:\n    0: Error getting share\n    1: Share with id abc not found", nil},
+	{"Error: Error retrieving item\nCaused by:\n    0: Error retrieving item by id\n    1: Error fetching item\n    2: Invalid status code: 422 Unprocessable Entity", nil},
+	{"Error: Error retrieving item\nCaused by:\n    0: Error finding item by name\n    1: Error finding vault by name\n    2: Could not find vault abc", nil},
+	// Unrelated messages that merely contain "not found".
+	{"Error: Local encryption key not found but local data exists. Forcing logout", nil},
 	{"Error: Error deleting item\nCaused by:\n    0: Error fetching item\n    1: Invalid status code: 400 Bad Request", nil},
 	{"Error: Error listing items\nCaused by:\n    0: Error fetching items\n    1: Could not perform operation. Reason: IdFormat", nil},
-	// Not an error kind.
 	{"Error: No TOTP fields found in this item", nil},
 }
 
@@ -49,11 +46,7 @@ func TestClassifyErrors(t *testing.T) {
 		{
 			name:      "<=2.2.3",
 			newClient: func(r passcli.Runner) client.Client { return client.NewClient_X__2_2_3(r) },
-			cases: append(slices.Clone(verifiedStderr),
-				// Legacy fragments.
-				classifyCase{"Error: not logged in", passcli.ErrAuth},
-				classifyCase{"vault does not exist", passcli.ErrNotFound},
-			),
+			cases:     verifiedStderr,
 		},
 		{
 			name:      ">=2.2.4",
@@ -85,5 +78,33 @@ func TestClassifyErrors(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+const stderr422 = "Error: Error retrieving item\nCaused by:\n    0: Error fetching item\n    1: Invalid status code: 422 Unprocessable Entity"
+
+func TestConfirmItemGone(t *testing.T) {
+	cliErr := func(stderr string) error { return &passcli.CLIError{ExitCode: 1, Stderr: stderr} }
+	tests := []struct {
+		name     string
+		list     testutil.FakeResponse
+		notFound bool
+	}{
+		{"vault lists without the item", testutil.FakeResponse{Stdout: []byte(`{"items": [{"id": "other"}]}`)}, true},
+		{"item still listed (transient error)", testutil.FakeResponse{Stdout: []byte(`{"items": [{"id": "item-1"}]}`)}, false},
+		{"vault deleted", testutil.FakeResponse{Err: cliErr("Could not perform operation. Reason: DeletedShare")}, true},
+		{"share not visible to this session", testutil.FakeResponse{Err: cliErr("Could not perform operation. Reason: NotExists")}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+				"item view": {Err: cliErr(stderr422)},
+				"item list": tt.list,
+			})
+			_, err := client.NewClient_2_2_4__X(runner).ReadItem(t.Context(), "item-1", "share-1")
+			if got := passcli.IsNotFound(err); got != tt.notFound {
+				t.Errorf("IsNotFound = %v, want %v (err: %v)", got, tt.notFound, err)
+			}
+		})
 	}
 }

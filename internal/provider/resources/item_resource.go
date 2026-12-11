@@ -742,11 +742,9 @@ func (r *ItemResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	}
 	err := r.client.DeleteItem(ctx, data.ItemID.ValueString(), data.ShareID.ValueString(), data.DestroyPermanently.ValueBool())
 	if err != nil {
-		// Ignore if already trashed or not found
-		msg := err.Error()
-		if passcli.IsNotFound(err) ||
-			strings.Contains(msg, "Current state: Trashed") ||
-			strings.Contains(msg, "Item not found") {
+		// Already gone, or already trashed ("Item must be in Active state to be
+		// trashed. Current state: Trashed").
+		if passcli.IsNotFound(err) || strings.Contains(err.Error(), "Current state: Trashed") {
 			return
 		}
 		resp.Diagnostics.AddError("Failed to delete item", err.Error())

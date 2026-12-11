@@ -142,6 +142,7 @@ func TestVaultUpdate_SameNameSkipsAPICall(t *testing.T) {
 func TestVaultDelete_NotFound_IsIdempotent(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault delete": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error deleting vault\nCaused by:\n    0: Error getting share\n    1: Share with id share-gone not found"}},
+		"vault list":   {Stdout: []byte(`{"vaults": []}`)},
 	})
 	r := &VaultResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
 	state := buildVaultState(t, r, "share-gone", "vault-gone", "Gone")

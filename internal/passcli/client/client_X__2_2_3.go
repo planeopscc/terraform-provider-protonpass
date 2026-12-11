@@ -5,7 +5,6 @@ package client
 
 import (
 	"context"
-	"slices"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
 )
@@ -27,9 +26,6 @@ func (c *client_X__2_2_3) HealthCheck(ctx context.Context) error {
 	return err
 }
 
-// errorRules_X__2_2_3 maps pass-cli <= 2.2.3 stderr messages to error kinds.
-// Legacy fragments are kept for backward compatibility.
-var errorRules_X__2_2_3 = append(slices.Clone(verifiedErrorRules), []errorRule{
-	{passcli.ErrAuth, []string{"not logged in", "session expired", "authentication", "unauthorized"}},
-	{passcli.ErrNotFound, []string{"does not exist", "no such"}},
-}...)
+// errorRules_X__2_2_3 maps pass-cli <= 2.2.3 stderr messages to error kinds:
+// they are worded as in later releases.
+var errorRules_X__2_2_3 = verifiedErrorRules
