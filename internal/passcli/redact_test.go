@@ -4,6 +4,7 @@
 package passcli_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
@@ -139,5 +140,19 @@ func TestRedactArgs_PreservesStructuralArgs(t *testing.T) {
 		if redacted[i] != arg {
 			t.Errorf("index %d: expected %q, got %q", i, arg, redacted[i])
 		}
+	}
+}
+
+func TestRedactSecrets(t *testing.T) {
+	args := []string{"item", "create", "credit-card", "--number=4111111111111111", "--pin", "9876", "--field", "password=hunter2", "--title=visible"}
+	stderr := "invalid value '4111111111111111' for '--number'; pin 9876; password hunter2; title visible"
+	got := passcli.RedactSecrets(stderr, args)
+	for _, secret := range []string{"4111111111111111", "9876", "hunter2"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("secret %q leaked: %s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "visible") {
+		t.Errorf("non-secret value redacted: %s", got)
 	}
 }

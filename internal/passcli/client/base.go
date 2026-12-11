@@ -467,7 +467,7 @@ func (c *baseClient) GetItem(ctx context.Context, itemID, title, shareID string)
 
 	var resp passcli.ItemViewResponse
 	if err := json.Unmarshal(stdout, &resp); err != nil {
-		return nil, fmt.Errorf("failed to parse item view JSON: %w (output: %q)", err, string(stdout))
+		return nil, fmt.Errorf("failed to parse item view JSON: %w", err)
 	}
 	return &resp.Item, nil
 }
@@ -525,13 +525,10 @@ func (c *baseClient) ReadItem(ctx context.Context, itemID, shareID string) (*pas
 		Item passcli.ItemRawJSON `json:"item"`
 	}
 	if err := json.Unmarshal(stdout, &viewResp); err != nil {
-		// Try parsing as a direct item.
-		var raw passcli.ItemRawJSON
-		if err2 := json.Unmarshal(stdout, &raw); err2 != nil {
-			return nil, fmt.Errorf("failed to parse item view JSON: %w", err)
-		}
-		flat := passcli.FlattenItem(raw)
-		return &flat, nil
+		return nil, fmt.Errorf("failed to parse item view JSON: %w", err)
+	}
+	if viewResp.Item.ID == "" {
+		return nil, fmt.Errorf("item view returned no item for %q", itemID)
 	}
 	flat := passcli.FlattenItem(viewResp.Item)
 	return &flat, nil

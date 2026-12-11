@@ -15,10 +15,13 @@ func WriteTempFile(pattern string, data []byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to create temp file: %w", err)
 	}
-	defer tmpFile.Close()
-
-	if _, err := tmpFile.Write(data); err != nil {
-		os.Remove(tmpFile.Name())
+	_, err = tmpFile.Write(data)
+	// Close before removing: Windows cannot delete an open file.
+	if cerr := tmpFile.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmpFile.Name())
 		return "", fmt.Errorf("failed to write temp file: %w", err)
 	}
 	return tmpFile.Name(), nil

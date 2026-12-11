@@ -84,3 +84,21 @@ func RedactArgs(args []string) []string {
 
 	return result
 }
+
+// RedactSecrets hides in text every value that RedactArgs hides in args, so
+// that pass-cli output quoting an argument cannot leak it.
+func RedactSecrets(text string, args []string) string {
+	for i, redacted := range RedactArgs(args) {
+		if redacted == args[i] {
+			continue
+		}
+		secret := args[i]
+		if eq := strings.IndexByte(redacted, '='); eq >= 0 && strings.HasSuffix(redacted, "=[REDACTED]") {
+			secret = args[i][eq+1:]
+		}
+		if secret != "" {
+			text = strings.ReplaceAll(text, secret, "[REDACTED]")
+		}
+	}
+	return text
+}
