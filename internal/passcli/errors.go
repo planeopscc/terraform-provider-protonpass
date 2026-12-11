@@ -29,9 +29,7 @@ func (e *CLIError) Unwrap() error {
 	return e.Err
 }
 
-// Error kinds, independent of the pass-cli version. Each version-specific
-// client translates raw CLI failures into one of these (see client.classifyErr),
-// so callers can test them with errors.Is whatever the pass-cli version.
+// Error kinds the client maps pass-cli failures to, for use with errors.Is.
 var (
 	// ErrNotFound means the requested resource does not exist.
 	ErrNotFound = errors.New("not found")

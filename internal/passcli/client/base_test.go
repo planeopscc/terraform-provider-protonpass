@@ -400,11 +400,7 @@ func TestDeleteAlias(t *testing.T) {
 		"item trash": {Stdout: []byte("")},
 	})
 	c := client.NewBaseClient(runner)
-	// DeleteAlias is basically an item trash, but specific to the alias.
-	// Since we mapped it to DeleteItem, we test DeleteItem here or a dedicated alias delete method if it existed.
-	// Wait, we use `DeleteItem` for aliases in alias_resource.go.
-	// Let's just make sure there's no specific DeleteAlias we missed in Client.
-	// client.go does not have DeleteAlias, it uses DeleteItem.
+	// Aliases are items: they are deleted with DeleteItem.
 	err := c.DeleteItem(t.Context(), "alias-001", "share-abc-123", false)
 	if err != nil {
 		t.Fatalf("DeleteItem (for alias) returned error: %v", err)

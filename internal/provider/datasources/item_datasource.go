@@ -170,14 +170,11 @@ func (d *ItemDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 
-	// Now fetch the full item using GetItem
-	rawItem, err := d.client.GetItem(ctx, foundItem.ItemID, "", shareID)
+	item, err := d.client.ReadItem(ctx, foundItem.ItemID, shareID)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to get item details", err.Error())
 		return
 	}
-
-	item := passcli.FlattenItem(*rawItem)
 
 	data.ItemID = types.StringValue(item.ItemID)
 	data.Title = types.StringValue(item.Title)
