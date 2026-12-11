@@ -24,7 +24,10 @@ testacc:
 # On Windows, "bash" on PATH is usually C:\Windows\System32\bash.exe, which runs
 # the script inside WSL (Linux) instead of on Windows. Use Git for Windows' bash.
 ifeq ($(OS),Windows_NT)
-BASH ?= $(subst /mingw64/libexec/git-core,/bin/bash.exe,$(shell git --exec-path))
+# git --exec-path is <git root>/<mingw64|mingw32|clangarm64>/libexec/git-core
+# (subst, unlike abspath, keeps spaces as in "C:/Program Files/Git").
+GIT_EXEC_PATH := $(shell git --exec-path)
+BASH ?= $(subst /mingw64/libexec/git-core,/bin/bash.exe,$(subst /mingw32/libexec/git-core,/bin/bash.exe,$(subst /clangarm64/libexec/git-core,/bin/bash.exe,$(GIT_EXEC_PATH))))
 else
 BASH ?= bash
 endif
@@ -32,6 +35,7 @@ endif
 # Runs the acceptance tests against several pass-cli releases.
 # Override the list with PASS_CLI_VERSIONS="2.2.4 latest".
 testacc-versions:
+	@command -v "$(BASH)" >/dev/null 2>&1 || { echo "bash not found at $(BASH); set BASH=<path to bash>"; exit 1; }
 	"$(BASH)" scripts/testacc-versions.sh
 
 .PHONY: fmt lint test testacc testacc-versions build install generate
