@@ -113,6 +113,7 @@ func (r *VaultResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	}
 
 	data.Name = types.StringValue(vault.Name)
+	data.VaultID = types.StringValue(vault.VaultID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -144,7 +145,7 @@ func (r *VaultResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 		return
 	}
 	err := r.client.DeleteVault(ctx, data.ShareID.ValueString())
-	if err != nil {
+	if err != nil && !passcli.IsNotFound(err) {
 		resp.Diagnostics.AddError("Failed to delete vault", err.Error())
 		return
 	}
