@@ -453,26 +453,21 @@ func TestCreateItemReadBackFailureKeepsID(t *testing.T) {
 	}
 }
 
-// NewClient picks the client from the pass-cli version: `test` up to 2.2.3,
-// `info` from 2.2.4 (`test` was removed).
-func TestNewClientSelectsVersion(t *testing.T) {
-	tests := map[string]string{
-		"Proton Pass CLI 2.1.2 (b5438c8)": "test",
-		"Proton Pass CLI 2.2.3 (38ff599)": "test",
-		"Proton Pass CLI 2.2.4 (84323b8)": "info",
-		"Proton Pass CLI 2.8.1 (9dde098)": "info",
+// NewClient rejects pass-cli releases older than client.MinVersion.
+func TestNewClientMinimumVersion(t *testing.T) {
+	tests := map[string]bool{
+		"Proton Pass CLI 1.5.2 (41cf394)": false,
+		"Proton Pass CLI 2.1.1 (abc)":     false,
+		"Proton Pass CLI 2.1.2 (b5438c8)": true,
+		"Proton Pass CLI 2.8.1 (9dde098)": true,
 	}
-	for version, healthCmd := range tests {
+	for version, supported := range tests {
 		runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 			"--version": {Stdout: []byte(version + "\n")},
-			healthCmd:   {},
 		})
-		c, err := client.NewClient(t.Context(), runner)
-		if err != nil {
-			t.Fatalf("%s: %v", version, err)
-		}
-		if err := c.HealthCheck(t.Context()); err != nil {
-			t.Errorf("%s: expected health check with %q: %v", version, healthCmd, err)
+		_, err := client.NewClient(t.Context(), runner)
+		if (err == nil) != supported {
+			t.Errorf("%s: supported=%v, got err %v", version, supported, err)
 		}
 	}
 }

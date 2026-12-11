@@ -17,12 +17,11 @@ how to authenticate in CI environments.
 |---|---|---|
 | **v2.1.2 – v2.8.1** | Supported, tested | Every release published on GitHub in this range was exercised against a live account |
 | **v2.6.x** | Supported, untested | Tagged upstream but no binary is published on GitHub |
-| **older than v2.1.2** | Not supported | Not published on GitHub, cannot be tested |
+| **older than v2.1.2** | Not supported | Rejected by the provider; not published on GitHub, cannot be tested |
 
-The provider detects the installed version with `pass-cli --version` and
-adapts to it. The notable upstream change is the removal of
-`pass-cli test` in v2.2.4: the provider checks the session with
-`pass-cli test` up to v2.2.3 and with `pass-cli info` from v2.2.4.
+The provider reads the installed version with `pass-cli --version` and
+fails with a clear error below v2.1.2. It checks the session with
+`pass-cli info` (`pass-cli test` was removed in v2.2.4).
 
 To check your installed version:
 
