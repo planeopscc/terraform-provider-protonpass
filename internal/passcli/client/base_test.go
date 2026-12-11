@@ -86,7 +86,10 @@ func TestVersion(t *testing.T) {
 		{"Proton Pass CLI 2.7.1 (cae479b)\n", "v2.7.1", false},
 		{"pass-cli v1.0.0", "v1.0.0", false},
 		{"Proton Pass CLI 3.0.0-beta.1 (abc)", "v3.0.0-beta.1", false},
-		{"Proton Pass CLI 2.7", "v2.7.0", false},
+		{"Proton Pass CLI 2.7", "", true},
+		{"Proton Pass CLI 2 (abc)", "", true},
+		{"Proton Pass CLI 2025", "", true},
+		{"Proton Pass CLI 2.2.3.1", "", true},
 		{"no version here", "", true},
 		{"", "", true},
 	}
@@ -97,11 +100,11 @@ func TestVersion(t *testing.T) {
 			})
 			got, err := client.Version(t.Context(), runner)
 			if (err != nil) != tc.wantErr {
-				t.Errorf("parseVersion(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
+				t.Errorf("Version(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
 				return
 			}
 			if got != tc.want {
-				t.Errorf("parseVersion(%q) = %q, want %q", tc.in, got, tc.want)
+				t.Errorf("Version(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
 	}
