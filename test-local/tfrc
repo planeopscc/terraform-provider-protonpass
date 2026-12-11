@@ -1,6 +1,0 @@
-provider_installation {
-  dev_overrides {
-    "planeopscc/protonpass" = "/Users/medusa/Documents/repositories/terraform-provider-protonpass/test-local"
-  }
-  direct {}
-}
