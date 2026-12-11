@@ -16,7 +16,7 @@ how to authenticate in CI environments.
 | Version | Status | Notes |
 |---|---|---|
 | **v2.1.2 – v2.8.1** | Supported, tested | Every release published on GitHub in this range was exercised against a live account |
-| **v2.6.x** | Supported, untested | Tagged upstream but no binary is published on GitHub |
+| **v2.6.x** | Supported, untested | Tagged upstream, but no binary is published on GitHub; v2.5.1 and v2.7.0 behave the same for this provider |
 | **older than v2.1.2** | Not supported | Rejected by the provider; not published on GitHub, cannot be tested |
 
 The provider reads the installed version with `pass-cli --version` and
