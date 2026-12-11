@@ -48,7 +48,7 @@ func TestAliasRead_NotFound_RemovesFromState(t *testing.T) {
 		"item view": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error retrieving item\nCaused by:\n    0: Error fetching item\n    1: Invalid status code: 422 Unprocessable Entity"}},
 		"item list": {Stdout: []byte(`{"items": []}`)},
 	})
-	r := &AliasResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	r := &AliasResource{client: testutil.NewFakeClient(t, runner)}
 	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
 
 	req := resource.ReadRequest{State: state}
@@ -70,7 +70,7 @@ func TestAliasRead_TransientError_AddsWarning(t *testing.T) {
 		"item view": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error retrieving item\nCaused by:\n    0: Error fetching item\n    1: Invalid status code: 422 Unprocessable Entity"}},
 		"item list": {Stdout: []byte(`{"items": [{"id": "alias-001"}]}`)},
 	})
-	r := &AliasResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	r := &AliasResource{client: testutil.NewFakeClient(t, runner)}
 	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
 
 	req := resource.ReadRequest{State: state}
