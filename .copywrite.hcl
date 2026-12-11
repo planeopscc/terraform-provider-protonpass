@@ -1,9 +1,10 @@
-# NOTE: This file is for HashiCorp specific licensing automation and can be deleted after creating a new repo with this template.
+# License header settings for `make generate` (copywrite).
 schema_version = 1
 
 project {
-  license        = "MPL-2.0"
-  copyright_year = 2021
+  license          = "MPL-2.0"
+  copyright_holder = "PlaneOpsCc"
+  copyright_year   = 2021
 
   header_ignore = [
     # internal catalog metadata (prose)
@@ -21,7 +22,8 @@ project {
     # GoReleaser tooling configuration
     ".goreleaser.yml",
 
-    # Local testing ground
+    # Untracked local folders
+    ".cache/**",
     "test-local/**",
   ]
 }
