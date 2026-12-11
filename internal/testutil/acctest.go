@@ -22,6 +22,15 @@ func SkipIfNotAcc(t *testing.T) {
 	}
 }
 
+// SkipIfPATSession skips t when PROTONPASS_ACC_VAULT_NAME is set, i.e. for
+// Personal Access Token sessions, which cannot create vaults.
+func SkipIfPATSession(t *testing.T) {
+	t.Helper()
+	if os.Getenv("PROTONPASS_ACC_VAULT_NAME") != "" {
+		t.Skip("PAT sessions cannot create vaults")
+	}
+}
+
 // AccCLIPath returns the path to the pass-cli binary for acceptance tests.
 // Uses PROTONPASS_ACC_CLI_PATH if set, otherwise defaults to "pass-cli".
 func AccCLIPath() string {

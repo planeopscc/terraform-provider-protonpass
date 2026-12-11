@@ -28,6 +28,7 @@ resource "protonpass_vault" "test" {
 }
 
 func TestAccVaultResource(t *testing.T) {
+	testutil.SkipIfPATSession(t)
 	name := fmt.Sprintf("tf-acc-vault-%d", time.Now().UnixMilli())
 	var shareID string
 
@@ -98,6 +99,7 @@ func testAccCheckVaultDestroyed(t *testing.T, shareID *string) resource.TestChec
 // A vault with the same name must be left alone, including on destroy.
 func TestAccVaultDuplicateName(t *testing.T) {
 	testutil.SkipIfNotAcc(t)
+	testutil.SkipIfPATSession(t)
 	c := testutil.NewAccClient(t)
 	name := testAccName(t, "dup")
 	existing, err := c.CreateVault(t.Context(), name)

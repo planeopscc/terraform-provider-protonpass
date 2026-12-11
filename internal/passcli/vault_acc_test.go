@@ -16,6 +16,7 @@ import (
 // pass-cli session. It requires TF_ACC=1 and an authenticated pass-cli session.
 func TestAcc_VaultLifecycle(t *testing.T) {
 	testutil.SkipIfNotAcc(t)
+	testutil.SkipIfPATSession(t)
 	client := testutil.NewAccClient(t)
 	ctx := t.Context()
 
