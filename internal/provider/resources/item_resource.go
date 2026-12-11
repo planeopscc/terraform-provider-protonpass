@@ -813,15 +813,36 @@ func (r *ItemResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	}
 }
 
-// ModifyPlan keeps modify_time when nothing else changes. The framework marks it
-// unknown before attribute plan modifiers (e.g. ignoreWhitespaceChange) run.
+// writeOnlySecrets maps each secret attribute to the version attribute of its
+// write-only counterpart.
+var writeOnlySecrets = map[string]string{
+	"password":        "password_wo_version",
+	"note":            "note_wo_version",
+	"ssn":             "ssn_wo_version",
+	"passport_number": "passport_number_wo_version",
+	"license_number":  "license_number_wo_version",
+}
+
+// ModifyPlan plans write-only managed secrets as null, and keeps modify_time
+// when nothing else changes (the framework marks it unknown before attribute
+// plan modifiers such as ignoreWhitespaceChange run).
 func (r *ItemResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	for secret, version := range writeOnlySecrets {
+		var v types.Int64
+		resp.Diagnostics.Append(resp.Plan.GetAttribute(ctx, path.Root(version), &v)...)
+		if !v.IsNull() {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(secret), types.StringNull())...)
+		}
+	}
+	if req.State.Raw.IsNull() || resp.Diagnostics.HasError() {
 		return
 	}
 	var modifyTime types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("modify_time"), &modifyTime)...)
-	candidate := tfsdk.Plan{Schema: req.Plan.Schema, Raw: req.Plan.Raw.Copy()}
+	candidate := tfsdk.Plan{Schema: resp.Plan.Schema, Raw: resp.Plan.Raw.Copy()}
 	resp.Diagnostics.Append(candidate.SetAttribute(ctx, path.Root("modify_time"), modifyTime)...)
 	if !resp.Diagnostics.HasError() && candidate.Raw.Equal(req.State.Raw) {
 		resp.Plan = candidate
