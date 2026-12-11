@@ -39,7 +39,6 @@ type Client interface {
 	CreateAlias(ctx context.Context, shareID, prefix string) (*passcli.AliasCreateJSON, error)
 
 	ListItemsInVault(ctx context.Context, shareID string) ([]passcli.ItemJSON, error)
-	GetItem(ctx context.Context, itemID, title, shareID string) (*passcli.ItemRawJSON, error)
 	ReadItem(ctx context.Context, itemID, shareID string) (*passcli.ItemJSON, error)
 	UpdateItem(ctx context.Context, itemID, shareID string, fields map[string]string) error
 	DeleteItem(ctx context.Context, itemID, shareID string, destroyPermanently bool) error
@@ -445,31 +444,6 @@ func (c *cliClient) ListItemsInVault(ctx context.Context, shareID string) ([]pas
 	return result, nil
 }
 
-// GetItem returns the full raw JSON for a single item.
-// It can use either itemID or title (title is less reliable if duplicates exist, but useful right after creation).
-func (c *cliClient) GetItem(ctx context.Context, itemID, title, shareID string) (*passcli.ItemRawJSON, error) {
-	var args []string
-	if itemID != "" {
-		uri := fmt.Sprintf("pass://%s/%s", shareID, itemID)
-		args = []string{"item", "view", "--output=json", "--", uri}
-	} else if title != "" {
-		args = []string{"item", "view", "--output=json", "--share-id=" + shareID, "--item-title=" + title}
-	} else {
-		return nil, fmt.Errorf("must provide either itemID or title")
-	}
-
-	stdout, err := c.run(ctx, args...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get item: %w", err)
-	}
-
-	var resp passcli.ItemViewResponse
-	if err := json.Unmarshal(stdout, &resp); err != nil {
-		return nil, fmt.Errorf("failed to parse item view JSON: %w", err)
-	}
-	return &resp.Item, nil
-}
-
 // readCreatedItem reads back the item whose ID `item create` prints on stdout.
 // If the read fails, it still returns the ID so the caller can track the item.
 func (c *cliClient) readCreatedItem(ctx context.Context, stdout []byte, shareID, kind string) (*passcli.ItemJSON, error) {
@@ -644,12 +618,6 @@ func (c *cliClient) CreateItemIdentity(ctx context.Context, shareID string, temp
 		return nil, err
 	}
 	defer os.Remove(tmpFile)
-
-	// Extract title from template.
-	var tmpl map[string]string
-	if err := json.Unmarshal(templateJSON, &tmpl); err != nil {
-		return nil, fmt.Errorf("failed to parse template JSON: %w", err)
-	}
 
 	stdout, err := c.run(ctx, "item", "create", "identity",
 		"--share-id="+shareID,

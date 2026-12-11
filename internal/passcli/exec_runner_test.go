@@ -13,10 +13,8 @@ import (
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
 )
 
-// helperModeEnv switches the test binary into "fake printenv" mode.
-// When set, TestMain prints the variable named by the first argument and exits
-// instead of running the tests. This replaces the Unix-only `printenv` binary,
-// so the tests run the same way on Linux, macOS and Windows.
+// helperModeEnv makes the test binary act as a portable printenv (no
+// printenv binary on Windows).
 const helperModeEnv = "PASSCLI_TEST_HELPER_PRINTENV"
 
 func TestMain(m *testing.M) {
