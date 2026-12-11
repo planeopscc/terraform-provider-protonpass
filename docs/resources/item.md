@@ -126,7 +126,7 @@ resource "protonpass_item" "example_identity" {
 - `pin` (String, Sensitive) PIN for credit card items.
 - `private_key` (String, Sensitive) Private key for SSH key items.
 - `public_key` (String) Public key for SSH key items.
-- `security` (String) Security type for WiFi items (e.g. `WPA2`, `WPA3`).
+- `security` (String) Security type for WiFi items: `wpa`, `wpa2`, `wpa3`, `wep`, `open` or `none` (case-insensitive).
 - `ssid` (String) SSID for WiFi items.
 - `ssn` (String, Sensitive) Social Security Number for identity items.
 - `ssn_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only SSN. Use this instead of `ssn` to avoid storing it in state.
@@ -137,8 +137,8 @@ resource "protonpass_item" "example_identity" {
 - `username` (String) Username for login items.
 - `verification_number` (String, Sensitive) CVV/verification number for credit card items.
 - `website` (String) Website URL for identity items.
-- `work_email` (String) Work email for identity items.
-- `work_phone_number` (String) Work phone number for identity items.
+- `work_email` (String) Work email for identity items. pass-cli cannot update it in place: changing it replaces the item.
+- `work_phone_number` (String) Work phone number for identity items. pass-cli cannot update it in place: changing it replaces the item.
 - `zip_or_postal_code` (String) ZIP or postal code for identity items.
 
 ### Read-Only
@@ -155,5 +155,7 @@ The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/c
 
 ```shell
 # Items can be imported using the vault share_id and the item_id, separated by a colon.
+# Import stores the item's secrets in state; for a secret managed through its
+# *_wo attribute, the next apply removes it from state.
 terraform import protonpass_item.example "share_id:item_id"
 ```
