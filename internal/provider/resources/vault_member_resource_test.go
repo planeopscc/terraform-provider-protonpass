@@ -62,7 +62,8 @@ func TestVaultMemberRead_NotFound_RemovesFromState(t *testing.T) {
 // that is already gone does not produce an error diagnostic.
 func TestVaultMemberDelete_NotFound_IsIdempotent(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"vault member": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "member not found"}},
+		"vault member remove": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error removing vault member\nCaused by:\n    0: Error getting share\n    1: Share with id share-abc-123 not found"}},
+		"vault member list":   {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error retrieving vault members\nCaused by:\n    0: Error fetching share members\n    1: Could not perform operation. Reason: DeletedShare"}},
 	})
 	r := &VaultMemberResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
 	state := buildVaultMemberState(t, r, "share-abc-123", "user@example.com", "viewer", "member-001")

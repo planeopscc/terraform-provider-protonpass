@@ -43,7 +43,7 @@ func TestHealthCheck_X__2_2_3_SuccessDifferentStdout(t *testing.T) {
 
 func TestHealthCheck_X__2_2_3_AuthError(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"test": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "unauthorized"}},
+		"test": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: This operation requires an authenticated client"}},
 	})
 	c := client.NewClient_X__2_2_3(runner)
 	err := c.HealthCheck(t.Context())

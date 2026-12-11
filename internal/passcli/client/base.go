@@ -79,18 +79,60 @@ type errorRule struct {
 	fragments []string
 }
 
-// verifiedErrorRules are stderr messages observed on every release from 2.1.2 to 2.8.1.
+// verifiedErrorRules are unambiguous stderr messages, observed on every release
+// from 2.1.2 to 2.8.1. Ambiguous ones are confirmed by confirmItemGone.
 var verifiedErrorRules = []errorRule{
 	{passcli.ErrAuth, []string{
 		"requires an authenticated client", // any command without a session
 	}},
 	{passcli.ErrNotFound, []string{
-		"not found",                // Share with id <id> not found (deleted vault: vault update/delete, item delete)
-		"no item found",            // No item found with title: <title>
-		"could not find",           // Could not find vault <id> (item view of an unknown item or vault)
-		"reason: deletedshare",     // deleted vault: item list, item create, vault member list
-		"422 unprocessable entity", // deleted item: item view/update/trash/delete/totp
+		"reason: deletedshare",       // deleted vault: item list/create, vault member list
+		"no item found with title: ", // item view by title
 	}},
+}
+
+// ambiguousNotFound are stderr messages seen for deleted items and vaults, but
+// also for shares another session can see or transient API errors.
+var ambiguousNotFound = []string{
+	"422 unprocessable entity", // deleted item: item view/update/trash/delete
+	"could not find vault",     // item view in a deleted or unknown vault
+	"error getting share",      // deleted or unknown vault: vault/item delete
+}
+
+func isAmbiguousNotFound(err error) bool {
+	var cliErr *passcli.CLIError
+	if !errors.As(err, &cliErr) {
+		return false
+	}
+	stderr := strings.ToLower(cliErr.Stderr)
+	return slices.ContainsFunc(ambiguousNotFound, func(f string) bool { return strings.Contains(stderr, f) })
+}
+
+// confirmItemGone turns an ambiguous failure into ErrNotFound only when the
+// vault is reported deleted, or lists fine without the item (trashed included).
+func (c *baseClient) confirmItemGone(ctx context.Context, itemID, shareID string, cause error) error {
+	if !isAmbiguousNotFound(cause) {
+		return cause
+	}
+	stdout, err := c.run(ctx, "item", "list", "--share-id="+shareID, "--output=json")
+	if errors.Is(err, passcli.ErrNotFound) {
+		return fmt.Errorf("%w: %w", passcli.ErrNotFound, cause)
+	}
+	if err != nil {
+		return cause
+	}
+	var resp struct {
+		Items []passcli.ItemRawJSON `json:"items"`
+	}
+	if json.Unmarshal(stdout, &resp) != nil {
+		return cause
+	}
+	for _, item := range resp.Items {
+		if item.ID == itemID {
+			return cause
+		}
+	}
+	return fmt.Errorf("%w: %w", passcli.ErrNotFound, cause)
 }
 
 // classifyByStderr builds a classifyErr function from rules, checked in order.
@@ -209,6 +251,12 @@ func (c *baseClient) UpdateVault(ctx context.Context, shareID, newName string) e
 // DeleteVault deletes a vault.
 func (c *baseClient) DeleteVault(ctx context.Context, shareID string) error {
 	_, err := c.run(ctx, "vault", "delete", "--share-id="+shareID)
+	if err != nil && isAmbiguousNotFound(err) {
+		// Gone only if the session no longer lists it.
+		if _, rerr := c.ReadVault(ctx, shareID); errors.Is(rerr, passcli.ErrNotFound) {
+			err = fmt.Errorf("%w: %w", passcli.ErrNotFound, err)
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("failed to delete vault: %w", err)
 	}
@@ -298,6 +346,12 @@ func (c *baseClient) RemoveVaultMember(ctx context.Context, shareID, memberShare
 	}
 
 	_, err := c.run(ctx, "vault", "member", "remove", "--share-id="+shareID, "--member-share-id="+memberShareID)
+	if err != nil && isAmbiguousNotFound(err) {
+		// Gone only if the vault is deleted or no longer lists the member.
+		if _, rerr := c.ReadVaultMember(ctx, shareID, memberShareID, ""); errors.Is(rerr, passcli.ErrNotFound) {
+			err = fmt.Errorf("%w: %w", passcli.ErrNotFound, err)
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("failed to remove vault member %q: %w", memberShareID, err)
 	}
@@ -457,6 +511,7 @@ func (c *baseClient) ReadItem(ctx context.Context, itemID, shareID string) (*pas
 	uri := fmt.Sprintf("pass://%s/%s", shareID, itemID)
 	stdout, err := c.run(ctx, "item", "view", "--output=json", "--", uri)
 	if err != nil {
+		err = c.confirmItemGone(ctx, itemID, shareID, err)
 		return nil, fmt.Errorf("failed to read item %q: %w", itemID, err)
 	}
 
@@ -502,6 +557,7 @@ func (c *baseClient) DeleteItem(ctx context.Context, itemID, shareID string, des
 	}
 	_, err := c.run(ctx, "item", cmd, "--item-id="+itemID, "--share-id="+shareID)
 	if err != nil {
+		err = c.confirmItemGone(ctx, itemID, shareID, err)
 		return fmt.Errorf("failed to %s item %q: %w", cmd, itemID, err)
 	}
 	return nil
