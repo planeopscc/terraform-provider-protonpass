@@ -66,12 +66,12 @@ func (r *VaultResource) Configure(ctx context.Context, req resource.ConfigureReq
 	if req.ProviderData == nil {
 		return
 	}
-	client, ok := req.ProviderData.(client.Client)
+	c, ok := req.ProviderData.(client.Client)
 	if !ok {
 		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected client.Client, got: %T.", req.ProviderData))
 		return
 	}
-	r.client = client
+	r.client = c
 }
 
 func (r *VaultResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

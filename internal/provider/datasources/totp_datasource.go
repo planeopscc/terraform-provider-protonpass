@@ -65,7 +65,7 @@ func (d *TotpDataSource) Configure(ctx context.Context, req datasource.Configure
 		return
 	}
 
-	client, ok := req.ProviderData.(client.Client)
+	c, ok := req.ProviderData.(client.Client)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Data Source Configure Type",
@@ -74,7 +74,7 @@ func (d *TotpDataSource) Configure(ctx context.Context, req datasource.Configure
 		return
 	}
 
-	d.client = client
+	d.client = c
 }
 
 func (d *TotpDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {

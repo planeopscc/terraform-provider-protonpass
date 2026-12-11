@@ -6,6 +6,7 @@ package passcli
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // CLIError wraps a pass-cli execution failure.
@@ -17,7 +18,11 @@ type CLIError struct {
 }
 
 func (e *CLIError) Error() string {
-	return fmt.Sprintf("pass-cli %v exited with code %d: %s", RedactArgs(e.Args), e.ExitCode, RedactSecrets(e.Stderr, e.Args))
+	detail := RedactSecrets(e.Stderr, e.Args)
+	if strings.TrimSpace(detail) == "" && e.Err != nil {
+		detail = e.Err.Error() // e.g. binary not found
+	}
+	return fmt.Sprintf("pass-cli %v exited with code %d: %s", RedactArgs(e.Args), e.ExitCode, detail)
 }
 
 func (e *CLIError) Unwrap() error {

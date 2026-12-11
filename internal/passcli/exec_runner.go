@@ -6,7 +6,6 @@ package passcli
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -37,9 +36,6 @@ func NewExecRunnerWithEnv(cliPath string, timeout time.Duration, extraEnv []stri
 func (r *ExecRunner) Run(ctx context.Context, args ...string) ([]byte, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
-
-	redacted := RedactArgs(args)
-	_ = redacted // Available for debug logging.
 
 	cmd := exec.CommandContext(ctx, r.cliPath, args...)
 	if len(r.extraEnv) > 0 {
@@ -78,7 +74,7 @@ func (r *ExecRunner) Run(ctx context.Context, args ...string) ([]byte, []byte, e
 			Args:     args,
 			ExitCode: exitCode,
 			Stderr:   stderr.String(),
-			Err:      fmt.Errorf("pass-cli %v exited with code %d: %s", redacted, exitCode, stderr.String()),
+			Err:      err,
 		}
 	}
 	return stdout.Bytes(), stderr.Bytes(), nil

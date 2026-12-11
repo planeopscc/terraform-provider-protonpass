@@ -129,12 +129,12 @@ func (d *ItemDataSource) Configure(ctx context.Context, req datasource.Configure
 	if req.ProviderData == nil {
 		return
 	}
-	client, ok := req.ProviderData.(client.Client)
+	c, ok := req.ProviderData.(client.Client)
 	if !ok {
 		resp.Diagnostics.AddError("Unexpected Data Source Configure Type", fmt.Sprintf("Expected client.Client, got: %T.", req.ProviderData))
 		return
 	}
-	d.client = client
+	d.client = c
 }
 
 func (d *ItemDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {

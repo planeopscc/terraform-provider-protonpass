@@ -98,17 +98,17 @@ func (p *ProtonPassProvider) Configure(ctx context.Context, req provider.Configu
 	} else {
 		runner = passcli.NewExecRunner(cliPath, timeout)
 	}
-	client, err := client.NewClient(ctx, runner)
+	c, err := client.NewClient(ctx, runner)
 	if err != nil {
 		resp.Diagnostics.AddError(
-			"Proton Pass CLI not supported",
-			fmt.Sprintf("Could not verify pass-cli installation. "+
-				"Ensure pass-cli is installed at %q.\n\nError: %s", cliPath, err),
+			"Proton Pass CLI Not Available",
+			fmt.Sprintf("Could not run %q --version. "+
+				"Ensure pass-cli >= 2.1.2 is installed at this path.\n\nError: %s", cliPath, err),
 		)
 		return
 	}
 
-	if err := client.HealthCheck(ctx); err != nil {
+	if err := c.HealthCheck(ctx); err != nil {
 		resp.Diagnostics.AddError(
 			"Proton Pass CLI Not Ready",
 			fmt.Sprintf("Could not verify pass-cli session. "+
@@ -117,8 +117,8 @@ func (p *ProtonPassProvider) Configure(ctx context.Context, req provider.Configu
 		return
 	}
 
-	resp.DataSourceData = client
-	resp.ResourceData = client
+	resp.DataSourceData = c
+	resp.ResourceData = c
 }
 
 func (p *ProtonPassProvider) Resources(ctx context.Context) []func() resource.Resource {
