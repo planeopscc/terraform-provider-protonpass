@@ -45,12 +45,12 @@ func TestClassifyErrors(t *testing.T) {
 	}{
 		{
 			name:      "<=2.2.3",
-			newClient: func(r passcli.Runner) client.Client { return client.NewClient_X__2_2_3(r) },
+			newClient: func(r passcli.Runner) client.Client { return client.NewClientPre224(r) },
 			cases:     verifiedStderr,
 		},
 		{
 			name:      ">=2.2.4",
-			newClient: func(r passcli.Runner) client.Client { return client.NewClient_2_2_4__X(r) },
+			newClient: func(r passcli.Runner) client.Client { return client.NewClient224(r) },
 			cases:     verifiedStderr,
 		},
 	}
@@ -101,7 +101,7 @@ func TestConfirmItemGone(t *testing.T) {
 				"item view": {Err: cliErr(stderr422)},
 				"item list": tt.list,
 			})
-			_, err := client.NewClient_2_2_4__X(runner).ReadItem(t.Context(), "item-1", "share-1")
+			_, err := client.NewClient224(runner).ReadItem(t.Context(), "item-1", "share-1")
 			if got := passcli.IsNotFound(err); got != tt.notFound {
 				t.Errorf("IsNotFound = %v, want %v (err: %v)", got, tt.notFound, err)
 			}
