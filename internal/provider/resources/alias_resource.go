@@ -78,7 +78,7 @@ func (r *AliasResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				},
 			},
 			"alias": schema.StringAttribute{
-				MarkdownDescription: "The fully generated email address alias provided by Proton Pass.",
+				MarkdownDescription: "The fully generated email address alias provided by Proton Pass. Read back on import only with pass-cli >= 2.4.0.",
 				Computed:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),

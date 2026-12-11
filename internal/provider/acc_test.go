@@ -12,6 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli/client"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/provider"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
@@ -48,6 +50,16 @@ locals {
   share_id = protonpass_vault.acc.share_id
 }
 `, testAccName(t, "vault"))
+}
+
+// testAccCLIVersion returns the version of the pass-cli under test, e.g. "v2.8.1".
+func testAccCLIVersion(t *testing.T) string {
+	t.Helper()
+	v, err := client.Version(t.Context(), passcli.NewExecRunner(testutil.AccCLIPath(), 30*time.Second))
+	if err != nil {
+		t.Fatalf("detecting pass-cli version: %v", err)
+	}
+	return v
 }
 
 // testAccName returns a unique name for test resources.
