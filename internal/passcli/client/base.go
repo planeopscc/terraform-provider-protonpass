@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -333,20 +335,22 @@ func (c *baseClient) GetItemTOTP(ctx context.Context, itemID, shareID string) (*
 		return nil, fmt.Errorf("failed to get TOTP for item %q: %w", itemID, err)
 	}
 
-	// pass-cli item totp might return an array of codes if there are multiple TOTP fields,
-	// or a single object. We will try unmarshaling as an array first.
-	var totpArray []passcli.ItemTOTPJSON
-	if err := json.Unmarshal(stdout, &totpArray); err == nil && len(totpArray) > 0 {
-		return &totpArray[0], nil
-	}
-
-	// Fallback to single object
-	var totpResp passcli.ItemTOTPJSON
-	if err := json.Unmarshal(stdout, &totpResp); err != nil {
+	// Output maps each TOTP field name to its code, e.g. {"totp": "123456",
+	// "totp_uri": "123456"} for a login (both names are the same field).
+	var codes map[string]string
+	if err := json.Unmarshal(stdout, &codes); err != nil {
 		return nil, fmt.Errorf("failed to parse TOTP response JSON: %w", err)
 	}
-
-	return &totpResp, nil
+	for _, name := range []string{"totp", "totp_uri"} {
+		if code, ok := codes[name]; ok {
+			return &passcli.ItemTOTPJSON{Code: code}, nil
+		}
+	}
+	names := slices.Sorted(maps.Keys(codes))
+	if len(names) == 0 {
+		return nil, fmt.Errorf("no TOTP code for item %q: %w", itemID, passcli.ErrNotFound)
+	}
+	return &passcli.ItemTOTPJSON{Code: codes[names[0]]}, nil
 }
 
 // CreateAlias creates a new Hide-My-Email alias.
