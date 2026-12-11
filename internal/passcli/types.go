@@ -15,9 +15,7 @@ type VaultMemberJSON struct {
 	MemberShareID string `json:"member_share_id"`
 	Email         string `json:"email"`
 	Name          string `json:"name"`
-	IsGroupShare  bool   `json:"is_group_share"`
 	Role          string `json:"role"`
-	TargetType    string `json:"target_type"`
 }
 
 // AliasCreateJSON represents the response from pass-cli item alias create --output json.
@@ -48,10 +46,9 @@ type ItemRawJSON struct {
 
 // ItemContentJSON wraps the top-level content (title, note) and inner typed content.
 type ItemContentJSON struct {
-	Title    string           `json:"title"`
-	Note     string           `json:"note"`
-	ItemUUID string           `json:"item_uuid"`
-	Content  ItemTypedContent `json:"content"`
+	Title   string           `json:"title"`
+	Note    string           `json:"note"`
+	Content ItemTypedContent `json:"content"`
 }
 
 // ItemTypedContent holds the type-specific content (Login, Note, etc.).

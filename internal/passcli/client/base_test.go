@@ -12,7 +12,7 @@ import (
 )
 
 func TestListVaults(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
+	fixture := testutil.LoadFixture(t, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
@@ -30,7 +30,7 @@ func TestListVaults(t *testing.T) {
 }
 
 func TestCreateVault(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
+	fixture := testutil.LoadFixture(t, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault create": {Stdout: nil},
 		"vault list":   {Stdout: fixture},
@@ -46,7 +46,7 @@ func TestCreateVault(t *testing.T) {
 }
 
 func TestReadVault_Found(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
+	fixture := testutil.LoadFixture(t, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
@@ -61,7 +61,7 @@ func TestReadVault_Found(t *testing.T) {
 }
 
 func TestReadVault_NotFound(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_list.json")
+	fixture := testutil.LoadFixture(t, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault list": {Stdout: fixture},
 	})
@@ -106,7 +106,7 @@ func TestVersion(t *testing.T) {
 }
 
 func TestReadItem(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
+	fixture := testutil.LoadFixture(t, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Stdout: fixture},
 	})
@@ -121,7 +121,7 @@ func TestReadItem(t *testing.T) {
 }
 
 func TestReadItem_Trashed(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_trashed.json")
+	fixture := testutil.LoadFixture(t, "item_login_trashed.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item view": {Stdout: fixture},
 	})
@@ -179,7 +179,7 @@ func TestDeleteItem(t *testing.T) {
 
 // No "item list" response: create must not look items up by title.
 func TestCreateItemReadsIDFromStdout(t *testing.T) {
-	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
+	viewFixture := testutil.LoadFixture(t, "item_login_read.json")
 	const shareID, itemID = "share-abc-123", "item-login-001"
 
 	tests := []struct {
@@ -235,7 +235,7 @@ func TestCreateItemEmptyStdout(t *testing.T) {
 }
 
 func TestCreateItemNote(t *testing.T) {
-	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
+	viewFixture := testutil.LoadFixture(t, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("item-note-001")},
 		"item view":   {Stdout: viewFixture},
@@ -252,7 +252,7 @@ func TestCreateItemNote(t *testing.T) {
 }
 
 func TestCreateItemIdentity(t *testing.T) {
-	viewFixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_login_read.json")
+	viewFixture := testutil.LoadFixture(t, "item_login_read.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item create": {Stdout: []byte("item-login-001")},
 		"item view":   {Stdout: viewFixture},
@@ -270,7 +270,7 @@ func TestCreateItemIdentity(t *testing.T) {
 }
 
 func TestListItemsInVault(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_multi.json")
+	fixture := testutil.LoadFixture(t, "item_list_multi.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item list": {Stdout: fixture},
 	})
@@ -299,7 +299,7 @@ func TestListItemsInVault(t *testing.T) {
 }
 
 func TestListTrashedItems(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_list_trashed.json")
+	fixture := testutil.LoadFixture(t, "item_list_trashed.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item list": {Stdout: fixture},
 	})
@@ -319,7 +319,7 @@ func TestListTrashedItems(t *testing.T) {
 // --- Vault Member Tests ---
 
 func TestListVaultMembers(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_member_list.json")
+	fixture := testutil.LoadFixture(t, "vault_member_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: fixture},
 	})
@@ -337,7 +337,7 @@ func TestListVaultMembers(t *testing.T) {
 }
 
 func TestAddVaultMember(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_member_list.json")
+	fixture := testutil.LoadFixture(t, "vault_member_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault share":  {Stdout: []byte("")},
 		"vault member": {Stdout: fixture},
@@ -353,7 +353,7 @@ func TestAddVaultMember(t *testing.T) {
 }
 
 func TestReadVaultMember_Found(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "vault_member_list.json")
+	fixture := testutil.LoadFixture(t, "vault_member_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"vault member": {Stdout: fixture},
 	})
@@ -422,7 +422,7 @@ func TestDeleteAlias(t *testing.T) {
 }
 
 func TestGetItemTOTP_Object(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_totp.json")
+	fixture := testutil.LoadFixture(t, "item_totp.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item totp": {Stdout: fixture},
 	})
@@ -437,7 +437,7 @@ func TestGetItemTOTP_Object(t *testing.T) {
 }
 
 func TestGetItemTOTP_Array(t *testing.T) {
-	fixture := testutil.LoadFixture(t, testutil.AnyVersion, "item_totp_array.json")
+	fixture := testutil.LoadFixture(t, "item_totp_array.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
 		"item totp": {Stdout: fixture},
 	})
