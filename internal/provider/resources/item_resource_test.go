@@ -112,8 +112,9 @@ func TestMapItemToModel_ImportNullType(t *testing.T) {
 				if data.SSID.ValueString() != "Corp-Net" {
 					t.Errorf("ssid: expected 'Corp-Net', got %q", data.SSID.ValueString())
 				}
-				if data.Security.ValueString() != "WPA2" {
-					t.Errorf("security: expected 'WPA2', got %q", data.Security.ValueString())
+				// Imported security uses the lowercase pass-cli input form.
+				if data.Security.ValueString() != "wpa2" {
+					t.Errorf("security: expected 'wpa2', got %q", data.Security.ValueString())
 				}
 				if data.Password.ValueString() != "wifi-secret" {
 					t.Errorf("password: expected 'wifi-secret', got %q", data.Password.ValueString())
@@ -183,5 +184,27 @@ func TestMapItemToModel_ImportNullType(t *testing.T) {
 			}
 			tt.checkFields(t, data)
 		})
+	}
+}
+
+func TestWifiSecurity(t *testing.T) {
+	tests := []struct {
+		prev   types.String
+		stored string
+		want   types.String
+	}{
+		{types.StringValue("wpa2"), "WPA2", types.StringValue("wpa2")},
+		{types.StringValue("WPA2"), "WPA2", types.StringValue("WPA2")},
+		{types.StringValue("open"), "UnspecifiedWifiSecurity", types.StringValue("open")},
+		{types.StringValue("none"), "UnspecifiedWifiSecurity", types.StringValue("none")},
+		{types.StringValue("wpa2"), "WPA3", types.StringValue("wpa3")}, // changed outside Terraform
+		{types.StringNull(), "WEP", types.StringValue("wep")},          // import
+		{types.StringNull(), "UnspecifiedWifiSecurity", types.StringValue("none")},
+		{types.StringValue("wpa2"), "", types.StringNull()},
+	}
+	for _, tt := range tests {
+		if got := wifiSecurity(tt.prev, tt.stored); !got.Equal(tt.want) {
+			t.Errorf("wifiSecurity(%v, %q) = %v, want %v", tt.prev, tt.stored, got, tt.want)
+		}
 	}
 }

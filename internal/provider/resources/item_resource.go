@@ -153,7 +153,7 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 			"pin":                 schema.StringAttribute{MarkdownDescription: "PIN for credit card items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 
 			"ssid":     schema.StringAttribute{MarkdownDescription: "SSID for WiFi items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"security": schema.StringAttribute{MarkdownDescription: "Security type for WiFi items (e.g. `WPA2`, `WPA3`).", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"security": schema.StringAttribute{MarkdownDescription: "Security type for WiFi items: `wpa`, `wpa2`, `wpa3`, `wep`, `open` or `none` (case-insensitive).", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, Validators: []validator.String{stringvalidator.OneOfCaseInsensitive("wpa", "wpa2", "wpa3", "wep", "open", "none")}},
 
 			"private_key": schema.StringAttribute{MarkdownDescription: "Private key for SSH key items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"public_key":  schema.StringAttribute{MarkdownDescription: "Public key for SSH key items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
@@ -387,6 +387,25 @@ func (r *ItemResource) Create(ctx context.Context, req resource.CreateRequest, r
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
+// wifiSecurity keeps the configured value when Proton Pass stored the same
+// security type: it uppercases it, and maps open/none to UnspecifiedWifiSecurity.
+func wifiSecurity(prev types.String, stored string) types.String {
+	if stored == "" {
+		return types.StringNull()
+	}
+	canonical := strings.ToLower(stored)
+	if stored == "UnspecifiedWifiSecurity" {
+		canonical = "none"
+	}
+	if !prev.IsNull() && !prev.IsUnknown() {
+		p := strings.ToLower(prev.ValueString())
+		if p == canonical || (canonical == "none" && p == "open") {
+			return prev
+		}
+	}
+	return types.StringValue(canonical)
+}
+
 // setString converts an empty string to types.StringNull, otherwise types.StringValue.
 func setString(s string) types.String {
 	if s == "" {
@@ -397,6 +416,7 @@ func setString(s string) types.String {
 
 func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSON, data *ItemResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
+	prevSecurity := data.Security
 
 	// Initialize all computed/optional fields to null to avoid "unknown value" errors after apply.
 	// Terraform requires all attributes defined in the schema to have a known value in the state.
@@ -474,7 +494,7 @@ func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSO
 	case "wifi":
 		data.SSID = setString(item.SSID)
 		data.Password = setString(item.Password)
-		data.Security = setString(item.Security)
+		data.Security = wifiSecurity(prevSecurity, item.Security)
 	case "ssh-key":
 		data.PrivateKey = setString(item.PrivateKey)
 		data.PublicKey = setString(item.PublicKey)
