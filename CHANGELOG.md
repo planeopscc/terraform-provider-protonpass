@@ -1,3 +1,56 @@
+## Unreleased
+
+### Breaking Changes
+- pass-cli >= 2.1.2 is required; older releases are rejected at provider
+  configuration with a clear error. Every release from 2.1.2 to 2.8.1 was
+  tested against a live account (#43, #44).
+- `*_wo` attributes (`password_wo`, `note_wo`, `ssn_wo`, `passport_number_wo`,
+  `license_number_wo`) now require their `*_wo_version` and conflict with the
+  matching plain attribute.
+- `protonpass_item` no longer restores a trashed item with the same title and
+  type on create: re-creating or replacing an item always creates a new one.
+- Changing `work_email` or `work_phone_number` on an identity now replaces the
+  item: pass-cli cannot update these fields in place.
+
+### Fixed
+- The provider failed to configure with pass-cli >= 2.2.4, which removed
+  `pass-cli test`; the session is now checked with `pass-cli info` (#43).
+- Creating a login, credit card, WiFi or SSH key item failed after the item was
+  created on pass-cli 2.x, leaving an orphan item; created items are now read
+  back by the ID pass-cli prints, and an item whose read-back fails is kept in
+  state.
+- `protonpass_item` / `protonpass_items` data sources returned empty titles,
+  type `note`, and trashed items.
+- Items, aliases, vaults and members deleted outside Terraform are removed
+  from state; only confirmed not-found errors are treated as such, so
+  unrelated or transient failures no longer drop resources from state.
+- Write-only secrets were stored in state.
+- `protonpass_totp` always returned an empty code.
+- Creating a vault whose name already exists could make Terraform track, and
+  destroy, the existing vault.
+- `security` on WiFi items accepts any case; `open` and `none` round-trip.
+- OpenSSH private keys wrapped at 64 columns (e.g. from the tls provider) are
+  imported.
+- Changing `urls` on a login item failed with an inconsistent result.
+- `protonpass_alias` now refreshes the alias address (pass-cli >= 2.4.0) and
+  can be imported without being replaced.
+- `vault_id` was lost after importing a vault; deleting an already deleted
+  vault failed.
+- A vault member who accepted a pending invite was never removed on destroy.
+- Importing an item no longer shows a spurious diff for `destroy_permanently`,
+  `generate` or a re-wrapped private key.
+
+### Security
+- pass-cli output quoting an argument value (password, card number, PIN...)
+  is redacted from error messages, and item view output is no longer embedded
+  in errors.
+
+### Added
+- Acceptance tests for every resource and data source, runnable with
+  Terraform or OpenTofu, and `make testacc-versions` to run them against
+  several pass-cli releases (#44).
+- `make generate` works with OpenTofu when Terraform is not installed.
+
 ## 1.2.0 (2026-05-25)
 
 ### Added
