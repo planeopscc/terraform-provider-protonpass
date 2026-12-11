@@ -38,6 +38,7 @@ type ItemRawJSON struct {
 	VaultID    string          `json:"vault_id"`
 	Title      string          `json:"title"`
 	ItemType   string          `json:"item_type"`
+	AliasEmail string          `json:"alias_email"` // pass-cli >= 2.4.0
 	Content    ItemContentJSON `json:"content"`
 	State      string          `json:"state"`
 	CreateTime string          `json:"create_time"`
@@ -147,6 +148,7 @@ type ItemJSON struct {
 	CreateTime string
 	ModifyTime string
 	State      string
+	AliasEmail string
 
 	// Login
 	Username string
@@ -220,6 +222,7 @@ func FlattenItem(raw ItemRawJSON) ItemJSON {
 		CreateTime: raw.CreateTime,
 		ModifyTime: raw.ModifyTime,
 		State:      raw.State,
+		AliasEmail: raw.AliasEmail,
 	}
 
 	if raw.Content.Content.Login != nil {

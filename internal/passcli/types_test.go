@@ -50,3 +50,10 @@ func TestFlattenItemWithoutItemTypeKeepsNoteDefault(t *testing.T) {
 		t.Errorf("expected type %q, got %q", "note", item.Type)
 	}
 }
+
+func TestFlattenItemAliasEmail(t *testing.T) {
+	item := FlattenItem(ItemRawJSON{ID: "a1", AliasEmail: "x.y@passmail.net"})
+	if item.AliasEmail != "x.y@passmail.net" {
+		t.Errorf("expected alias email, got %q", item.AliasEmail)
+	}
+}
