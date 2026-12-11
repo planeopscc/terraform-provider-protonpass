@@ -33,10 +33,13 @@ type ItemTOTPJSON struct {
 
 // ItemRawJSON represents a raw item as returned by pass-cli item list/view --output json.
 // The structure is deeply nested: content.content.Login holds the login-specific fields.
+// `item list` returns no content, only the top-level Title and ItemType.
 type ItemRawJSON struct {
 	ID         string          `json:"id"`
 	ShareID    string          `json:"share_id"`
 	VaultID    string          `json:"vault_id"`
+	Title      string          `json:"title"`
+	ItemType   string          `json:"item_type"`
 	Content    ItemContentJSON `json:"content"`
 	State      string          `json:"state"`
 	CreateTime string          `json:"create_time"`
@@ -204,6 +207,12 @@ type ItemJSON struct {
 	WorkEmail       string
 }
 
+// listItemTypes maps `item list` item_type values to provider type names.
+var listItemTypes = map[string]string{
+	"credit_card": "credit-card",
+	"ssh_key":     "ssh-key",
+}
+
 // FlattenItem converts a raw CLI item into our flattened internal representation.
 func FlattenItem(raw ItemRawJSON) ItemJSON {
 	item := ItemJSON{
@@ -278,6 +287,17 @@ func FlattenItem(raw ItemRawJSON) ItemJSON {
 		item.PersonalWebsite = raw.Content.Content.Identity.PersonalWebsite
 		item.WorkPhoneNumber = raw.Content.Content.Identity.WorkPhoneNumber
 		item.WorkEmail = raw.Content.Content.Identity.WorkEmail
+	}
+
+	// Items from `item list` have no content: use the top-level fields.
+	if item.Title == "" {
+		item.Title = raw.Title
+	}
+	if raw.ItemType != "" && raw.Content.Content == (ItemTypedContent{}) {
+		item.Type = raw.ItemType
+		if t, ok := listItemTypes[raw.ItemType]; ok {
+			item.Type = t
+		}
 	}
 
 	return item
