@@ -4,6 +4,7 @@
 package provider_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -92,4 +93,37 @@ func testAccCheckVaultDestroyed(t *testing.T, shareID *string) resource.TestChec
 		}
 		return nil
 	}
+}
+
+// A vault with the same name must be left alone, including on destroy.
+func TestAccVaultDuplicateName(t *testing.T) {
+	testutil.SkipIfNotAcc(t)
+	c := testutil.NewAccClient(t)
+	name := testAccName(t, "dup")
+	existing, err := c.CreateVault(t.Context(), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteVault(context.Background(), existing.ShareID) })
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProviders,
+		CheckDestroy: func(*terraform.State) error {
+			if _, err := c.ReadVault(t.Context(), existing.ShareID); err != nil {
+				return fmt.Errorf("pre-existing vault was affected by destroy: %w", err)
+			}
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{
+				Config: testAccVaultConfig(name),
+				Check: func(s *terraform.State) error {
+					if got := s.RootModule().Resources["protonpass_vault.test"].Primary.Attributes["share_id"]; got == existing.ShareID {
+						return fmt.Errorf("Terraform adopted the pre-existing vault")
+					}
+					return nil
+				},
+			},
+		},
+	})
 }

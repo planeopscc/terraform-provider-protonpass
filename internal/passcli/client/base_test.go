@@ -30,19 +30,20 @@ func TestListVaults(t *testing.T) {
 	}
 }
 
+// Vault names are not unique: CreateVault must use the printed share ID.
 func TestCreateVault(t *testing.T) {
-	fixture := testutil.LoadFixture(t, "vault_list.json")
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"vault create": {Stdout: nil},
-		"vault list":   {Stdout: fixture},
+		"vault create": {Stdout: []byte("share-new\n")},
+		"vault list": {Stdout: []byte(`{"vaults": [
+			{"vault_id": "v-old", "share_id": "share-old", "name": "Personal"},
+			{"vault_id": "v-new", "share_id": "share-new", "name": "Personal"}]}`)},
 	})
-	c := client.NewBaseClient(runner)
-	vault, err := c.CreateVault(t.Context(), "Personal")
+	vault, err := client.NewBaseClient(runner).CreateVault(t.Context(), "Personal")
 	if err != nil {
 		t.Fatalf("CreateVault returned error: %v", err)
 	}
-	if vault.Name != "Personal" {
-		t.Errorf("expected vault name 'Personal', got %q", vault.Name)
+	if vault.ShareID != "share-new" || vault.VaultID != "v-new" {
+		t.Errorf("expected the created vault, got %+v", vault)
 	}
 }
 
