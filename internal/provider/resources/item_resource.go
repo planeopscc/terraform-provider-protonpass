@@ -138,12 +138,12 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 			"username":            schema.StringAttribute{MarkdownDescription: "Username for login items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"email":               schema.StringAttribute{MarkdownDescription: "Email address for login or identity items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"password":            schema.StringAttribute{MarkdownDescription: "Password for login or WiFi items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"password_wo":         schema.StringAttribute{MarkdownDescription: "Write-only password. Use this instead of `password` to avoid storing the password in state.", Optional: true, Sensitive: true, WriteOnly: true},
+			"password_wo":         schema.StringAttribute{MarkdownDescription: "Write-only password. Use this instead of `password` to avoid storing the password in state.", Optional: true, Sensitive: true, WriteOnly: true, Validators: []validator.String{stringvalidator.AlsoRequires(path.MatchRoot("password_wo_version")), stringvalidator.ConflictsWith(path.MatchRoot("password"))}},
 			"password_wo_version": schema.Int64Attribute{MarkdownDescription: "Version counter for `password_wo`. Increment to trigger a password update.", Optional: true},
 			"urls":                schema.ListAttribute{MarkdownDescription: "List of URLs associated with the login item.", Optional: true, ElementType: types.StringType},
 
 			"note":            schema.StringAttribute{MarkdownDescription: "Note content.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"note_wo":         schema.StringAttribute{MarkdownDescription: "Write-only note content.", Optional: true, Sensitive: true, WriteOnly: true},
+			"note_wo":         schema.StringAttribute{MarkdownDescription: "Write-only note content.", Optional: true, Sensitive: true, WriteOnly: true, Validators: []validator.String{stringvalidator.AlsoRequires(path.MatchRoot("note_wo_version")), stringvalidator.ConflictsWith(path.MatchRoot("note"))}},
 			"note_wo_version": schema.Int64Attribute{MarkdownDescription: "Version counter for `note_wo`. Increment to trigger a note update.", Optional: true},
 
 			"cardholder_name":     schema.StringAttribute{MarkdownDescription: "Cardholder name for credit card items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
@@ -175,13 +175,13 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 			"state_or_province":          schema.StringAttribute{MarkdownDescription: "State or province for identity items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"country_or_region":          schema.StringAttribute{MarkdownDescription: "Country or region for identity items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"ssn":                        schema.StringAttribute{MarkdownDescription: "Social Security Number for identity items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"ssn_wo":                     schema.StringAttribute{MarkdownDescription: "Write-only SSN. Use this instead of `ssn` to avoid storing it in state.", Optional: true, Sensitive: true, WriteOnly: true},
+			"ssn_wo":                     schema.StringAttribute{MarkdownDescription: "Write-only SSN. Use this instead of `ssn` to avoid storing it in state.", Optional: true, Sensitive: true, WriteOnly: true, Validators: []validator.String{stringvalidator.AlsoRequires(path.MatchRoot("ssn_wo_version")), stringvalidator.ConflictsWith(path.MatchRoot("ssn"))}},
 			"ssn_wo_version":             schema.Int64Attribute{MarkdownDescription: "Version counter for `ssn_wo`.", Optional: true},
 			"passport_number":            schema.StringAttribute{MarkdownDescription: "Passport number for identity items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"passport_number_wo":         schema.StringAttribute{MarkdownDescription: "Write-only passport number.", Optional: true, Sensitive: true, WriteOnly: true},
+			"passport_number_wo":         schema.StringAttribute{MarkdownDescription: "Write-only passport number.", Optional: true, Sensitive: true, WriteOnly: true, Validators: []validator.String{stringvalidator.AlsoRequires(path.MatchRoot("passport_number_wo_version")), stringvalidator.ConflictsWith(path.MatchRoot("passport_number"))}},
 			"passport_number_wo_version": schema.Int64Attribute{MarkdownDescription: "Version counter for `passport_number_wo`.", Optional: true},
 			"license_number":             schema.StringAttribute{MarkdownDescription: "License number for identity items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"license_number_wo":          schema.StringAttribute{MarkdownDescription: "Write-only license number.", Optional: true, Sensitive: true, WriteOnly: true},
+			"license_number_wo":          schema.StringAttribute{MarkdownDescription: "Write-only license number.", Optional: true, Sensitive: true, WriteOnly: true, Validators: []validator.String{stringvalidator.AlsoRequires(path.MatchRoot("license_number_wo_version")), stringvalidator.ConflictsWith(path.MatchRoot("license_number"))}},
 			"license_number_wo_version":  schema.Int64Attribute{MarkdownDescription: "Version counter for `license_number_wo`.", Optional: true},
 			"website":                    schema.StringAttribute{MarkdownDescription: "Website URL for identity items.", Optional: true},
 			"company":                    schema.StringAttribute{MarkdownDescription: "Company name for identity items.", Optional: true},
@@ -503,6 +503,23 @@ func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSO
 		data.WorkPhoneNumber = setString(item.WorkPhoneNumber)
 	}
 
+	// Secrets managed through a write-only attribute never go to state.
+	if !data.PasswordWOVersion.IsNull() {
+		data.Password = types.StringNull()
+	}
+	if !data.NoteWOVersion.IsNull() {
+		data.Note = types.StringNull()
+	}
+	if !data.SsnWOVersion.IsNull() {
+		data.Ssn = types.StringNull()
+	}
+	if !data.PassportNumberWOVersion.IsNull() {
+		data.PassportNumber = types.StringNull()
+	}
+	if !data.LicenseNumberWOVersion.IsNull() {
+		data.LicenseNumber = types.StringNull()
+	}
+
 	data.PasswordWO = types.StringNull()
 	data.NoteWO = types.StringNull()
 	data.SsnWO = types.StringNull()
@@ -738,4 +755,6 @@ func (r *ItemResource) ImportState(ctx context.Context, req resource.ImportState
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("share_id"), idParts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("item_id"), idParts[1])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("destroy_permanently"), false)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("generate"), false)...)
 }
