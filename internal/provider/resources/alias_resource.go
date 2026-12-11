@@ -71,7 +71,10 @@ func (r *AliasResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				MarkdownDescription: "The prefix of the email alias (e.g., `my_prefix` results in `my_prefix.random@passmail.net`).",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					// Not readable back: after import, setting it must not replace the alias.
+					stringplanmodifier.RequiresReplaceIf(func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+						resp.RequiresReplace = !req.StateValue.IsNull()
+					}, "Replaces the alias when the prefix changes.", "Replaces the alias when the prefix changes."),
 				},
 			},
 			"alias": schema.StringAttribute{
@@ -166,8 +169,14 @@ func (r *AliasResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	}
 
 	// An alias is internally a login item; the username field holds the generated alias address.
-	if item.Username != "" {
-		data.Alias = types.StringValue(item.Username)
+	// A trashed alias is treated as absent, like items.
+	if item.State == "Trashed" {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	// alias_email is only returned by pass-cli >= 2.4.0.
+	if item.AliasEmail != "" {
+		data.Alias = types.StringValue(item.AliasEmail)
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -218,4 +227,5 @@ func (r *AliasResource) ImportState(ctx context.Context, req resource.ImportStat
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("share_id"), idParts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), idParts[1])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("destroy_permanently"), false)...)
 }
