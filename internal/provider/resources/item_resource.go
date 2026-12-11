@@ -416,6 +416,7 @@ func setString(s string) types.String {
 func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSON, data *ItemResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 	prevSecurity := data.Security
+	prevURLs := data.URLs
 	prevPrivateKey := data.PrivateKey
 
 	// Initialize all computed/optional fields to null to avoid "unknown value" errors after apply.
@@ -484,6 +485,8 @@ func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSO
 			l, d := types.ListValueFrom(ctx, types.StringType, urlVals)
 			diags.Append(d...)
 			data.URLs = l
+		} else if !prevURLs.IsNull() && !prevURLs.IsUnknown() && len(prevURLs.Elements()) == 0 {
+			data.URLs = prevURLs // keep an explicitly empty list
 		}
 	case "credit-card":
 		data.CardholderName = setString(item.CardholderName)
@@ -624,6 +627,10 @@ func (r *ItemResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		}
 		if pw := getUpdatedSecret(ctx, req, plan.Password, state.Password, plan.PasswordWOVersion, state.PasswordWOVersion, "password_wo"); pw != "" {
 			fields["password"] = pw
+		}
+		// pass-cli replaces the whole list from a comma-separated value.
+		if !plan.URLs.Equal(state.URLs) {
+			fields["urls"] = strings.Join(getURLs(ctx, plan), ", ")
 		}
 	case "note":
 		if n := getUpdatedSecret(ctx, req, plan.Note, state.Note, plan.NoteWOVersion, state.NoteWOVersion, "note_wo"); n != "" {
