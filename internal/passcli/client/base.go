@@ -209,20 +209,16 @@ func (c *baseClient) ListVaults(ctx context.Context) ([]passcli.VaultJSON, error
 
 // CreateVault creates a new vault and returns its details.
 func (c *baseClient) CreateVault(ctx context.Context, name string) (*passcli.VaultJSON, error) {
-	_, err := c.run(ctx, "vault", "create", "--name="+name)
+	// vault create prints the new share ID; names are not unique.
+	stdout, err := c.run(ctx, "vault", "create", "--name="+name)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create vault: %w", err)
 	}
-	vaults, err := c.ListVaults(ctx)
-	if err != nil {
-		return nil, err
+	shareID := strings.TrimSpace(string(stdout))
+	if shareID == "" || strings.ContainsAny(shareID, " \t\n") {
+		return nil, fmt.Errorf("pass-cli printed no share ID after creating vault %q", name)
 	}
-	for _, v := range vaults {
-		if v.Name == name {
-			return &v, nil
-		}
-	}
-	return nil, fmt.Errorf("vault %q after creation: %w", name, passcli.ErrNotFound)
+	return c.ReadVault(ctx, shareID)
 }
 
 // ReadVault reads a vault by share ID.
