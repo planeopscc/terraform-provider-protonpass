@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
@@ -29,6 +30,7 @@ import (
 
 var _ resource.Resource = &ItemResource{}
 var _ resource.ResourceWithImportState = &ItemResource{}
+var _ resource.ResourceWithModifyPlan = &ItemResource{}
 
 // ItemResource manages a Proton Pass item (login, note, credit-card, wifi, ssh-key, identity).
 type ItemResource struct {
@@ -155,7 +157,7 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 			"ssid":     schema.StringAttribute{MarkdownDescription: "SSID for WiFi items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"security": schema.StringAttribute{MarkdownDescription: "Security type for WiFi items: `wpa`, `wpa2`, `wpa3`, `wep`, `open` or `none` (case-insensitive).", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, Validators: []validator.String{stringvalidator.OneOfCaseInsensitive("wpa", "wpa2", "wpa3", "wep", "open", "none")}},
 
-			"private_key": schema.StringAttribute{MarkdownDescription: "Private key for SSH key items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"private_key": schema.StringAttribute{MarkdownDescription: "Private key for SSH key items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), ignoreWhitespaceChange{}}},
 			"public_key":  schema.StringAttribute{MarkdownDescription: "Public key for SSH key items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"key_type":    schema.StringAttribute{MarkdownDescription: "Key type for SSH key generation (e.g. `ed25519`).", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"comment":     schema.StringAttribute{MarkdownDescription: "Comment for SSH key generation.", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
@@ -297,7 +299,7 @@ func (r *ItemResource) Create(ctx context.Context, req resource.CreateRequest, r
 				item, err = r.client.CreateItemSSHKey(ctx, shareID, title, data.KeyType.ValueString(), data.Comment.ValueString())
 			} else {
 				// Import from provided private key
-				pk := data.PrivateKey.ValueString()
+				pk := wrapOpenSSHKey(data.PrivateKey.ValueString())
 				tmpFile, ferr := passcli.WriteTempFile("protonpass-ssh-import-*.key", []byte(pk))
 				if ferr != nil {
 					resp.Diagnostics.AddError("Failed to write temp SSH key", ferr.Error())
@@ -406,6 +408,56 @@ func wifiSecurity(prev types.String, stored string) types.String {
 	return types.StringValue(canonical)
 }
 
+// wrapOpenSSHKey re-wraps an OpenSSH private key at 70 columns, the only
+// width pass-cli parses (Go tools such as the tls provider use 64).
+func wrapOpenSSHKey(key string) string {
+	const begin, end = "-----BEGIN OPENSSH PRIVATE KEY-----", "-----END OPENSSH PRIVATE KEY-----"
+	trimmed := strings.TrimSpace(key)
+	if !strings.HasPrefix(trimmed, begin) || !strings.HasSuffix(trimmed, end) {
+		return key
+	}
+	body := strings.Join(strings.Fields(strings.TrimSuffix(strings.TrimPrefix(trimmed, begin), end)), "")
+	var b strings.Builder
+	b.WriteString(begin + "\n")
+	for len(body) > 70 {
+		b.WriteString(body[:70] + "\n")
+		body = body[70:]
+	}
+	b.WriteString(body + "\n" + end + "\n")
+	return b.String()
+}
+
+// sameKeyOrStored keeps the configured key when it only differs from the
+// stored one by whitespace.
+func sameKeyOrStored(prev types.String, stored string) types.String {
+	if !prev.IsNull() && !prev.IsUnknown() &&
+		strings.Join(strings.Fields(prev.ValueString()), "") == strings.Join(strings.Fields(stored), "") {
+		return prev
+	}
+	return setString(stored)
+}
+
+// ignoreWhitespaceChange keeps the state value when the configured value only
+// differs from it by whitespace (pass-cli re-wraps imported keys).
+type ignoreWhitespaceChange struct{}
+
+func (ignoreWhitespaceChange) Description(context.Context) string {
+	return "Ignores whitespace-only changes."
+}
+
+func (m ignoreWhitespaceChange) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (ignoreWhitespaceChange) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.StateValue.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
+		return
+	}
+	if strings.Join(strings.Fields(req.PlanValue.ValueString()), "") == strings.Join(strings.Fields(req.StateValue.ValueString()), "") {
+		resp.PlanValue = req.StateValue
+	}
+}
+
 // setString converts an empty string to types.StringNull, otherwise types.StringValue.
 func setString(s string) types.String {
 	if s == "" {
@@ -417,6 +469,7 @@ func setString(s string) types.String {
 func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSON, data *ItemResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 	prevSecurity := data.Security
+	prevPrivateKey := data.PrivateKey
 
 	// Initialize all computed/optional fields to null to avoid "unknown value" errors after apply.
 	// Terraform requires all attributes defined in the schema to have a known value in the state.
@@ -496,7 +549,7 @@ func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSO
 		data.Password = setString(item.Password)
 		data.Security = wifiSecurity(prevSecurity, item.Security)
 	case "ssh-key":
-		data.PrivateKey = setString(item.PrivateKey)
+		data.PrivateKey = sameKeyOrStored(prevPrivateKey, item.PrivateKey)
 		data.PublicKey = setString(item.PublicKey)
 	case "identity":
 		data.FullName = setString(item.FullName)
@@ -757,6 +810,21 @@ func (r *ItemResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		}
 		resp.Diagnostics.AddError("Failed to delete item", err.Error())
 		return
+	}
+}
+
+// ModifyPlan keeps modify_time when nothing else changes. The framework marks it
+// unknown before attribute plan modifiers (e.g. ignoreWhitespaceChange) run.
+func (r *ItemResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var modifyTime types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("modify_time"), &modifyTime)...)
+	candidate := tfsdk.Plan{Schema: req.Plan.Schema, Raw: req.Plan.Raw.Copy()}
+	resp.Diagnostics.Append(candidate.SetAttribute(ctx, path.Root("modify_time"), modifyTime)...)
+	if !resp.Diagnostics.HasError() && candidate.Raw.Equal(req.State.Raw) {
+		resp.Plan = candidate
 	}
 }
 

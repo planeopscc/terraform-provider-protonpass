@@ -5,6 +5,7 @@ package resources
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -206,5 +207,26 @@ func TestWifiSecurity(t *testing.T) {
 		if got := wifiSecurity(tt.prev, tt.stored); !got.Equal(tt.want) {
 			t.Errorf("wifiSecurity(%v, %q) = %v, want %v", tt.prev, tt.stored, got, tt.want)
 		}
+	}
+}
+
+func TestWrapOpenSSHKey(t *testing.T) {
+	body := strings.Repeat("A", 150)
+	in := "-----BEGIN OPENSSH PRIVATE KEY-----\n" + body[:64] + "\n" + body[64:128] + "\n" + body[128:] + "\n-----END OPENSSH PRIVATE KEY-----\n"
+	want := "-----BEGIN OPENSSH PRIVATE KEY-----\n" + body[:70] + "\n" + body[70:140] + "\n" + body[140:] + "\n-----END OPENSSH PRIVATE KEY-----\n"
+	if got := wrapOpenSSHKey(in); got != want {
+		t.Errorf("wrapOpenSSHKey:\n%s\nwant:\n%s", got, want)
+	}
+	if rsa := "-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n"; wrapOpenSSHKey(rsa) != rsa {
+		t.Error("non-OpenSSH keys must be left untouched")
+	}
+}
+
+func TestSameKeyOrStored(t *testing.T) {
+	if got := sameKeyOrStored(types.StringValue("a\nbc\n"), "ab\nc"); got.ValueString() != "a\nbc\n" {
+		t.Errorf("whitespace-only difference: got %q", got.ValueString())
+	}
+	if got := sameKeyOrStored(types.StringValue("abc"), "xyz"); got.ValueString() != "xyz" {
+		t.Errorf("different key: got %q", got.ValueString())
 	}
 }
