@@ -76,6 +76,20 @@ type errorRule struct {
 	fragments []string
 }
 
+// verifiedErrorRules are stderr messages observed on every release from 2.1.2 to 2.8.1.
+var verifiedErrorRules = []errorRule{
+	{passcli.ErrAuth, []string{
+		"requires an authenticated client", // any command without a session
+	}},
+	{passcli.ErrNotFound, []string{
+		"not found",                // Share with id <id> not found (deleted vault: vault update/delete, item delete)
+		"no item found",            // No item found with title: <title>
+		"could not find",           // Could not find vault <id> (item view of an unknown item or vault)
+		"reason: deletedshare",     // deleted vault: item list, item create, vault member list
+		"422 unprocessable entity", // deleted item: item view/update/trash/delete/totp
+	}},
+}
+
 // classifyByStderr builds a classifyErr function from rules, checked in order.
 // A matching error is wrapped as "<kind>: <original>", so both
 // errors.Is(err, kind) and errors.As(err, &cliErr) keep working.

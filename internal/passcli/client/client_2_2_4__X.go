@@ -24,14 +24,4 @@ func (c *client_2_2_4__X) HealthCheck(ctx context.Context) error {
 }
 
 // errorRules_2_2_4__X maps pass-cli >= 2.2.4 stderr messages to error kinds.
-// Sampled from pass-cli 2.8.0
-var errorRules_2_2_4__X = []errorRule{
-	{passcli.ErrAuth, []string{
-		"requires an authenticated client", // any command without a session
-	}},
-	{passcli.ErrNotFound, []string{
-		"not found",      // Share with id <id> not found
-		"no item found",  // No item found with title: <title>
-		"could not find", // Could not find vault <name>
-	}},
-}
+var errorRules_2_2_4__X = verifiedErrorRules
