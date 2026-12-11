@@ -40,8 +40,8 @@ func accVault(t *testing.T, c client.Client) (shareID string, temporary bool) {
 	return v.ShareID, true
 }
 
-// TestAcc_ItemLifecycle runs every item type through create, list, update,
-// trash, restore, delete and the resulting not-found errors.
+// TestAcc_ItemLifecycle runs every item type through create, list and update,
+// then trashes and deletes the login and checks the not-found errors.
 func TestAcc_ItemLifecycle(t *testing.T) {
 	testutil.SkipIfNotAcc(t)
 	c := testutil.NewAccClient(t)
@@ -174,26 +174,22 @@ func TestAcc_ItemLifecycle(t *testing.T) {
 		}
 	}
 
-	// Trash, find in trash (restore-from-trash), restore.
+	// Trashed items are read as Trashed and no longer listed.
 	login := created["login"]
 	if err := c.DeleteItem(ctx, login.ItemID, shareID, false); err != nil {
 		t.Fatalf("trash login: %v", err)
 	}
-	trashed, err := c.ListTrashedItems(ctx, shareID)
-	if err != nil {
-		t.Fatalf("ListTrashedItems: %v", err)
+	if got, err := c.ReadItem(ctx, login.ItemID, shareID); err != nil || got.State != "Trashed" {
+		t.Errorf("trashed login: state=%v err=%v", got, err)
 	}
-	found := false
-	for _, i := range trashed {
-		if i.ItemID == login.ItemID {
-			found = i.Title == login.Title && i.Type == "login"
+	if listed, err := c.ListItemsInVault(ctx, shareID); err != nil {
+		t.Fatalf("ListItemsInVault: %v", err)
+	} else {
+		for _, i := range listed {
+			if i.ItemID == login.ItemID {
+				t.Errorf("trashed login still listed")
+			}
 		}
-	}
-	if !found {
-		t.Errorf("trashed login not listed with title %q and type login", login.Title)
-	}
-	if err := c.RestoreItem(ctx, login.ItemID, shareID); err != nil {
-		t.Errorf("RestoreItem: %v", err)
 	}
 
 	// Permanent delete, then not-found errors.

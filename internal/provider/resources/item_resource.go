@@ -251,138 +251,79 @@ func (r *ItemResource) Create(ctx context.Context, req resource.CreateRequest, r
 	var item *passcli.ItemJSON
 	var err error
 
-	// 1. Check if item exists in trash
-	trashedItems, _ := r.client.ListTrashedItems(ctx, shareID)
-	var existingID string
-	for _, ti := range trashedItems {
-		if ti.Title == title && ti.Type == itemType {
-			existingID = ti.ItemID
-			break
+	switch itemType {
+	case "login":
+		pw := getCreatedSecret(ctx, req, data.Password, "password_wo")
+		urls := getURLs(ctx, data)
+		item, err = r.client.CreateItemLogin(ctx, shareID, title, data.Username.ValueString(), pw, data.Email.ValueString(), urls)
+	case "note":
+		note := getCreatedSecret(ctx, req, data.Note, "note_wo")
+		item, err = r.client.CreateItemNote(ctx, shareID, title, note)
+	case "credit-card":
+		item, err = r.client.CreateItemCreditCard(ctx, shareID, title, data.CardholderName.ValueString(), data.Number.ValueString(), data.VerificationNumber.ValueString(), data.ExpirationDate.ValueString(), data.PIN.ValueString())
+	case "wifi":
+		item, err = r.client.CreateItemWiFi(ctx, shareID, title, data.SSID.ValueString(), getCreatedSecret(ctx, req, data.Password, "password_wo"), data.Security.ValueString())
+	case "ssh-key":
+		isGen := data.Generate.ValueBool()
+		if isGen {
+			item, err = r.client.CreateItemSSHKey(ctx, shareID, title, data.KeyType.ValueString(), data.Comment.ValueString())
+		} else {
+			// Import from provided private key
+			pk := wrapOpenSSHKey(data.PrivateKey.ValueString())
+			tmpFile, ferr := passcli.WriteTempFile("protonpass-ssh-import-*.key", []byte(pk))
+			if ferr != nil {
+				resp.Diagnostics.AddError("Failed to write temp SSH key", ferr.Error())
+				return
+			}
+			defer os.Remove(tmpFile)
+			item, err = r.client.CreateItemSSHKeyImport(ctx, shareID, title, tmpFile)
 		}
-	}
+	case "identity":
+		tmpl := map[string]string{"title": title}
+		setIf := func(k string, v types.String) {
+			if !v.IsNull() && !v.IsUnknown() {
+				tmpl[k] = v.ValueString()
+			}
+		}
+		setIf("full_name", data.FullName)
+		setIf("email", data.Email)
+		setIf("phone_number", data.PhoneNumber)
+		setIf("first_name", data.FirstName)
+		setIf("middle_name", data.MiddleName)
+		setIf("last_name", data.LastName)
+		setIf("birthdate", data.Birthdate)
+		setIf("gender", data.Gender)
+		setIf("organization", data.Organization)
+		setIf("street_address", data.StreetAddress)
+		setIf("zip_or_postal_code", data.ZipOrPostalCode)
+		setIf("city", data.City)
+		setIf("state_or_province", data.StateOrProvince)
+		setIf("country_or_region", data.CountryOrRegion)
+		setIf("website", data.Website)
+		setIf("company", data.Company)
+		setIf("job_title", data.JobTitle)
+		setIf("work_email", data.WorkEmail)
+		setIf("work_phone_number", data.WorkPhoneNumber)
 
-	if existingID != "" {
-		err = r.client.RestoreItem(ctx, existingID, shareID)
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to restore item from trash", err.Error())
-			return
+		if ssn := getCreatedSecret(ctx, req, data.Ssn, "ssn_wo"); ssn != "" {
+			tmpl["social_security_number"] = ssn
 		}
-		// Fetch the restored item
-		item, err = r.client.ReadItem(ctx, existingID, shareID)
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to read restored item", err.Error())
-			return
+		if pn := getCreatedSecret(ctx, req, data.PassportNumber, "passport_number_wo"); pn != "" {
+			tmpl["passport_number"] = pn
 		}
-		resp.Diagnostics.AddWarning(
-			"Item restored from trash",
-			fmt.Sprintf("A trashed item with title %q (type %q, id %q) was found and restored instead of creating a new one. "+
-				"Its stored content may differ from your configuration. Re-running apply will sync any mismatched fields.",
-				title, itemType, existingID),
-		)
-	} else {
-		// 2. Normal Creation
-		switch itemType {
-		case "login":
-			pw := getCreatedSecret(ctx, req, data.Password, "password_wo")
-			urls := getURLs(ctx, data)
-			item, err = r.client.CreateItemLogin(ctx, shareID, title, data.Username.ValueString(), pw, data.Email.ValueString(), urls)
-		case "note":
-			note := getCreatedSecret(ctx, req, data.Note, "note_wo")
-			item, err = r.client.CreateItemNote(ctx, shareID, title, note)
-		case "credit-card":
-			item, err = r.client.CreateItemCreditCard(ctx, shareID, title, data.CardholderName.ValueString(), data.Number.ValueString(), data.VerificationNumber.ValueString(), data.ExpirationDate.ValueString(), data.PIN.ValueString())
-		case "wifi":
-			item, err = r.client.CreateItemWiFi(ctx, shareID, title, data.SSID.ValueString(), getCreatedSecret(ctx, req, data.Password, "password_wo"), data.Security.ValueString())
-		case "ssh-key":
-			isGen := data.Generate.ValueBool()
-			if isGen {
-				item, err = r.client.CreateItemSSHKey(ctx, shareID, title, data.KeyType.ValueString(), data.Comment.ValueString())
-			} else {
-				// Import from provided private key
-				pk := wrapOpenSSHKey(data.PrivateKey.ValueString())
-				tmpFile, ferr := passcli.WriteTempFile("protonpass-ssh-import-*.key", []byte(pk))
-				if ferr != nil {
-					resp.Diagnostics.AddError("Failed to write temp SSH key", ferr.Error())
-					return
-				}
-				defer os.Remove(tmpFile)
-				item, err = r.client.CreateItemSSHKeyImport(ctx, shareID, title, tmpFile)
-			}
-		case "identity":
-			tmpl := map[string]string{"title": title}
-			setIf := func(k string, v types.String) {
-				if !v.IsNull() && !v.IsUnknown() {
-					tmpl[k] = v.ValueString()
-				}
-			}
-			setIf("full_name", data.FullName)
-			setIf("email", data.Email)
-			setIf("phone_number", data.PhoneNumber)
-			setIf("first_name", data.FirstName)
-			setIf("middle_name", data.MiddleName)
-			setIf("last_name", data.LastName)
-			setIf("birthdate", data.Birthdate)
-			setIf("gender", data.Gender)
-			setIf("organization", data.Organization)
-			setIf("street_address", data.StreetAddress)
-			setIf("zip_or_postal_code", data.ZipOrPostalCode)
-			setIf("city", data.City)
-			setIf("state_or_province", data.StateOrProvince)
-			setIf("country_or_region", data.CountryOrRegion)
-			setIf("website", data.Website)
-			setIf("company", data.Company)
-			setIf("job_title", data.JobTitle)
-			setIf("work_email", data.WorkEmail)
-			setIf("work_phone_number", data.WorkPhoneNumber)
-
-			if ssn := getCreatedSecret(ctx, req, data.Ssn, "ssn_wo"); ssn != "" {
-				tmpl["social_security_number"] = ssn
-			}
-			if pn := getCreatedSecret(ctx, req, data.PassportNumber, "passport_number_wo"); pn != "" {
-				tmpl["passport_number"] = pn
-			}
-			if ln := getCreatedSecret(ctx, req, data.LicenseNumber, "license_number_wo"); ln != "" {
-				tmpl["license_number"] = ln
-			}
-			templateJSON, _ := json.Marshal(tmpl)
-			item, err = r.client.CreateItemIdentity(ctx, shareID, templateJSON)
-		default:
-			resp.Diagnostics.AddError("Unsupported item type", itemType)
-			return
+		if ln := getCreatedSecret(ctx, req, data.LicenseNumber, "license_number_wo"); ln != "" {
+			tmpl["license_number"] = ln
 		}
+		templateJSON, _ := json.Marshal(tmpl)
+		item, err = r.client.CreateItemIdentity(ctx, shareID, templateJSON)
+	default:
+		resp.Diagnostics.AddError("Unsupported item type", itemType)
+		return
 	}
 
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to process item", err.Error())
 		return
-	}
-
-	if item == nil {
-		resp.Diagnostics.AddError("Failed to process item", "Item object is nil after creation/restoration")
-		return
-	}
-
-	// 3. Update with plan values (important if restored or if creation didn't set everything)
-	// We reuse the update logic here or just rely on the next Read.
-	// To be safe and ensure all fields match config, let's trigger a field update.
-	fields := make(map[string]string)
-	switch itemType {
-	case "login":
-		fields["username"] = data.Username.ValueString()
-		fields["email"] = data.Email.ValueString()
-	case "wifi":
-		fields["ssid"] = data.SSID.ValueString()
-		fields["security"] = data.Security.ValueString()
-	}
-	// ... add other fields as needed for a full sync ...
-	if len(fields) > 0 {
-		if err := r.client.UpdateItem(ctx, item.ItemID, shareID, fields); err != nil {
-			resp.Diagnostics.AddWarning(
-				"Item created but field sync failed",
-				fmt.Sprintf("Item %q was created but post-creation field sync failed: %s. "+
-					"Re-running apply will correct this.", item.ItemID, err),
-			)
-		}
 	}
 
 	resp.Diagnostics.Append(r.mapItemToModel(ctx, item, &data)...)

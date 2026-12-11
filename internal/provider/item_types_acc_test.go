@@ -342,8 +342,8 @@ func TestAccItemIdentity(t *testing.T) {
 	})
 }
 
-// Destroy moves the item to trash by default; re-creating it restores it.
-func TestAccItemTrashAndRestore(t *testing.T) {
+// Destroy moves the item to trash by default; re-creating it makes a new item.
+func TestAccItemTrash(t *testing.T) {
 	title := testAccName(t, "trash")
 	vault := testAccVault(t)
 	note := vault + fmt.Sprintf(`
@@ -351,30 +351,38 @@ resource "protonpass_item" "test" {
   share_id = local.share_id
   type     = "note"
   title    = %q
-  note     = "restore me"
+  note     = "trash me"
 }
 `, title)
-	var ids [2]string
+	var first, second [2]string
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProviders,
-		CheckDestroy:             testAccPurgeItem(t, &ids),
+		CheckDestroy: resource.ComposeTestCheckFunc(
+			testAccPurgeItem(t, &first),
+			testAccPurgeItem(t, &second),
+		),
 		Steps: []resource.TestStep{
 			{
 				Config: note,
-				Check:  testAccSaveItemIDs(itemAddr, &ids),
+				Check:  testAccSaveItemIDs(itemAddr, &first),
 			},
 			{
 				Config: vault,
-				Check:  testAccCheckItemState(t, &ids, "Trashed"),
+				Check:  testAccCheckItemState(t, &first, "Trashed"),
 			},
 			{
 				Config: note,
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrPtr(itemAddr, "item_id", &ids[1]),
-					testAccCheckItemState(t, &ids, "Active"),
+					testAccSaveItemIDs(itemAddr, &second),
+					func(*terraform.State) error {
+						if second[1] == first[1] {
+							return fmt.Errorf("the trashed item was restored instead of creating a new one")
+						}
+						return nil
+					},
+					testAccCheckItemState(t, &first, "Trashed"),
 				),
-				ConfigStateChecks: []statecheck.StateCheck{expectString("note", "restore me")},
 			},
 		},
 	})

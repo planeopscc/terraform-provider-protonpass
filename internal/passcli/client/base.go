@@ -39,8 +39,6 @@ type Client interface {
 	CreateAlias(ctx context.Context, shareID, prefix string) (*passcli.AliasCreateJSON, error)
 
 	ListItemsInVault(ctx context.Context, shareID string) ([]passcli.ItemJSON, error)
-	ListTrashedItems(ctx context.Context, shareID string) ([]passcli.ItemJSON, error)
-	RestoreItem(ctx context.Context, itemID, shareID string) error
 	GetItem(ctx context.Context, itemID, title, shareID string) (*passcli.ItemRawJSON, error)
 	ReadItem(ctx context.Context, itemID, shareID string) (*passcli.ItemJSON, error)
 	UpdateItem(ctx context.Context, itemID, shareID string, fields map[string]string) error
@@ -376,9 +374,9 @@ func (c *baseClient) CreateAlias(ctx context.Context, shareID, prefix string) (*
 
 // --- Item operations ---
 
-// ListItemsInVault lists all items in a vault.
+// ListItemsInVault lists the active items of a vault (item list includes trashed ones by default).
 func (c *baseClient) ListItemsInVault(ctx context.Context, shareID string) ([]passcli.ItemJSON, error) {
-	stdout, err := c.run(ctx, "item", "list", "--share-id="+shareID, "--output=json")
+	stdout, err := c.run(ctx, "item", "list", "--share-id="+shareID, "--filter-state=active", "--output=json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list items: %w", err)
 	}
@@ -393,34 +391,6 @@ func (c *baseClient) ListItemsInVault(ctx context.Context, shareID string) ([]pa
 		result[i] = passcli.FlattenItem(raw)
 	}
 	return result, nil
-}
-
-// ListTrashedItems lists all trashed items in a vault.
-func (c *baseClient) ListTrashedItems(ctx context.Context, shareID string) ([]passcli.ItemJSON, error) {
-	stdout, err := c.run(ctx, "item", "list", "--share-id="+shareID, "--filter-state=trashed", "--output=json")
-	if err != nil {
-		return nil, fmt.Errorf("failed to list trashed items: %w", err)
-	}
-	var resp struct {
-		Items []passcli.ItemRawJSON `json:"items"`
-	}
-	if err := json.Unmarshal(stdout, &resp); err != nil {
-		return nil, fmt.Errorf("failed to parse trashed items JSON: %w", err)
-	}
-	result := make([]passcli.ItemJSON, len(resp.Items))
-	for i, raw := range resp.Items {
-		result[i] = passcli.FlattenItem(raw)
-	}
-	return result, nil
-}
-
-// RestoreItem restores an item from the trash.
-func (c *baseClient) RestoreItem(ctx context.Context, itemID, shareID string) error {
-	_, err := c.run(ctx, "item", "untrash", "--item-id="+itemID, "--share-id="+shareID)
-	if err != nil {
-		return fmt.Errorf("failed to untrash item %q: %w", itemID, err)
-	}
-	return nil
 }
 
 // GetItem returns the full raw JSON for a single item.
