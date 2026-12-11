@@ -3,7 +3,10 @@
 
 package passcli
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestFlattenItemListEntry(t *testing.T) {
 	// item list entries have no content.
@@ -55,5 +58,18 @@ func TestFlattenItemAliasEmail(t *testing.T) {
 	item := FlattenItem(ItemRawJSON{ID: "a1", AliasEmail: "x.y@passmail.net"})
 	if item.AliasEmail != "x.y@passmail.net" {
 		t.Errorf("expected alias email, got %q", item.AliasEmail)
+	}
+}
+
+// An alias has the same type whether it comes from item view or item list.
+func TestFlattenItemAliasKind(t *testing.T) {
+	var view ItemRawJSON
+	if err := json.Unmarshal([]byte(`{"id": "a1", "content": {"title": "x", "content": {"Alias": null}}}`), &view); err != nil {
+		t.Fatal(err)
+	}
+	fromView := FlattenItem(view)
+	fromList := FlattenItem(ItemRawJSON{ID: "a1", Title: "x", ItemType: "alias"})
+	if fromView.Type != "alias" || fromList.Type != "alias" {
+		t.Errorf("view type %q, list type %q, want alias", fromView.Type, fromList.Type)
 	}
 }

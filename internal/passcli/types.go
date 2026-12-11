@@ -3,6 +3,11 @@
 
 package passcli
 
+import (
+	"encoding/json"
+	"strings"
+)
+
 // VaultJSON represents a vault as returned by pass-cli.
 type VaultJSON struct {
 	VaultID string `json:"vault_id"`
@@ -60,6 +65,23 @@ type ItemTypedContent struct {
 	Wifi       *WifiContentJSON       `json:"Wifi"`
 	SshKey     *SshKeyContentJSON     `json:"SshKey"`
 	Identity   *IdentityContentJSON   `json:"Identity"`
+	// Kind is the content key pass-cli returned, e.g. "Alias".
+	Kind string `json:"-"`
+}
+
+func (c *ItemTypedContent) UnmarshalJSON(data []byte) error {
+	type plain ItemTypedContent
+	if err := json.Unmarshal(data, (*plain)(c)); err != nil {
+		return err
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return err
+	}
+	for k := range keys {
+		c.Kind = k
+	}
+	return nil
 }
 
 // LoginContentJSON holds login-specific fields.
@@ -234,6 +256,9 @@ func FlattenItem(raw ItemRawJSON) ItemJSON {
 		item.TOTPUri = raw.Content.Content.Login.TOTPUri
 	} else if raw.Content.Content.Login == nil && raw.Content.Content.CreditCard == nil && raw.Content.Content.Wifi == nil && raw.Content.Content.SshKey == nil && raw.Content.Content.Identity == nil {
 		item.Type = "note"
+		if k := raw.Content.Content.Kind; k != "" && k != "Note" {
+			item.Type = strings.ToLower(k) // e.g. alias, custom, as item list reports them
+		}
 		if item.Note == "" && raw.Content.Content.Note != nil && raw.Content.Content.Note.Note != "" {
 			item.Note = raw.Content.Content.Note.Note
 		}
