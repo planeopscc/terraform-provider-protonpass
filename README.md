@@ -6,7 +6,7 @@ Unofficial Terraform Provider to manage items and vaults via the Proton Pass CLI
 
 **Required**
 
-- [pass-cli](https://github.com/protonpass/pass-cli) >= 1.5.2 (tested; v2.0.3+ recommended — see [pass-cli compatibility guide](docs/guides/pass-cli-compatibility.md))
+- [pass-cli](https://github.com/protonpass/pass-cli) >= 2.1.2 (v2.1.2 – v2.8.1 tested — see [pass-cli compatibility guide](docs/guides/pass-cli-compatibility.md))
 
 **Optional**
 
@@ -14,16 +14,16 @@ Unofficial Terraform Provider to manage items and vaults via the Proton Pass CLI
 
 **For dev**
 
-- [Go](https://golang.org/doc/install) >= 1.25.5 (For building the provider locally)
+- [Go](https://golang.org/doc/install) >= 1.26 (For building the provider locally)
 - [golangci-lint](https://golangci-lint.run/) (For building the provider locally)
 
 ## Installation
 
 This provider relies on the local environment having an authenticated active `pass-cli` session.
 
-1. Install the CLI: `pip install pass-cli`
+1. Install the CLI from the [pass-cli releases](https://github.com/protonpass/pass-cli/releases)
 2. Authenticate: `pass-cli login`
-3. Verify session: `pass-cli test`
+3. Verify session: `pass-cli info`
 
 To install the provider manually for local development:
 ```shell

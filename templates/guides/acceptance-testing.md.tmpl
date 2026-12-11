@@ -22,10 +22,12 @@ account.
 2. **pass-cli installed and authenticated**:
 
    ```shell
-   pip install pass-cli
    pass-cli login
-   pass-cli test   # must print "Connection successful"
+   pass-cli info   # must exit 0
    ```
+
+   See the [pass-cli compatibility guide](pass-cli-compatibility.md) for
+   supported versions and installation.
 
 3. **`TF_ACC=1`** — the standard Terraform guard that gates all acceptance
    tests. Without this variable, every acceptance test is silently skipped.
