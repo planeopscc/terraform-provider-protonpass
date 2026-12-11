@@ -1,4 +1,4 @@
-## Unreleased
+## 2.0.0 (Unreleased)
 
 ### Breaking Changes
 - pass-cli >= 2.1.2 is required; older releases are rejected at provider
