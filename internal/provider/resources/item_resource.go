@@ -322,6 +322,12 @@ func (r *ItemResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 
 	if err != nil {
+		if item != nil && item.ItemID != "" {
+			// Created but not read back: keep it in state so Terraform taints it
+			// instead of creating a duplicate on the next apply.
+			resp.Diagnostics.Append(r.mapItemToModel(ctx, item, &data)...)
+			resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+		}
 		resp.Diagnostics.AddError("Failed to process item", err.Error())
 		return
 	}

@@ -433,3 +433,18 @@ func TestGetItemTOTP_CustomFields(t *testing.T) {
 		t.Errorf("expected the first field by name (alpha), got %q", totp.Code)
 	}
 }
+
+// A failed read-back still returns the created ID.
+func TestCreateItemReadBackFailureKeepsID(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"item create": {Stdout: []byte("item-new-001\n")},
+		"item view":   {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: network down"}},
+	})
+	item, err := client.NewBaseClient(runner).CreateItemNote(t.Context(), "share-abc-123", "t", "n")
+	if err == nil {
+		t.Fatal("expected the read-back error")
+	}
+	if item == nil || item.ItemID != "item-new-001" {
+		t.Fatalf("expected the created ID, got %+v", item)
+	}
+}

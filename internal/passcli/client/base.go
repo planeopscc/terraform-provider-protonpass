@@ -473,12 +473,17 @@ func (c *baseClient) GetItem(ctx context.Context, itemID, title, shareID string)
 }
 
 // readCreatedItem reads back the item whose ID `item create` prints on stdout.
+// If the read fails, it still returns the ID so the caller can track the item.
 func (c *baseClient) readCreatedItem(ctx context.Context, stdout []byte, shareID, kind string) (*passcli.ItemJSON, error) {
 	itemID := strings.TrimSpace(string(stdout))
-	if itemID == "" {
+	if itemID == "" || strings.ContainsAny(itemID, " \t\n") {
 		return nil, fmt.Errorf("pass-cli printed no item ID after creating %s item", kind)
 	}
-	return c.ReadItem(ctx, itemID, shareID)
+	item, err := c.ReadItem(ctx, itemID, shareID)
+	if err != nil {
+		return &passcli.ItemJSON{ItemID: itemID, ShareID: shareID}, err
+	}
+	return item, nil
 }
 
 // CreateItemLogin creates a new login item.

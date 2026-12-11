@@ -8,8 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
+	"github.com/planeopscc/terraform-provider-protonpass/internal/testutil"
 )
 
 // TestMapItemToModel_ImportNullType verifies that mapItemToModel sets data.Type
@@ -228,5 +233,40 @@ func TestSameKeyOrStored(t *testing.T) {
 	}
 	if got := sameKeyOrStored(types.StringValue("abc"), "xyz"); got.ValueString() != "xyz" {
 		t.Errorf("different key: got %q", got.ValueString())
+	}
+}
+
+// An item created but not read back is kept in state, with an error, so the
+// next apply replaces it instead of creating a duplicate.
+func TestItemCreate_ReadBackFailureKeepsItemInState(t *testing.T) {
+	ctx := context.Background()
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"item create": {Stdout: []byte("item-new-001\n")},
+		"item view":   {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: network down"}},
+	})
+	r := &ItemResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	schemaResp := &resource.SchemaResponse{}
+	r.Schema(ctx, resource.SchemaRequest{}, schemaResp)
+
+	plan := tfsdk.Plan{Schema: schemaResp.Schema, Raw: tftypes.NewValue(schemaResp.Schema.Type().TerraformType(ctx), nil)}
+	if diags := plan.Set(ctx, &ItemResourceModel{
+		ShareID: types.StringValue("share-abc-123"),
+		Type:    types.StringValue("note"),
+		Title:   types.StringValue("t"),
+		URLs:    types.ListNull(types.StringType),
+	}); diags.HasError() {
+		t.Fatalf("building plan: %v", diags)
+	}
+	config := tfsdk.Config(plan)
+	resp := &resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
+	r.Create(ctx, resource.CreateRequest{Plan: plan, Config: config}, resp)
+
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("expected an error diagnostic")
+	}
+	var got ItemResourceModel
+	resp.State.Get(ctx, &got)
+	if got.ItemID.ValueString() != "item-new-001" {
+		t.Errorf("expected item_id in state, got %q", got.ItemID.ValueString())
 	}
 }
