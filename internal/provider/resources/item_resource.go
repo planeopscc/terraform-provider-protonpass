@@ -186,8 +186,8 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 			"website":                    schema.StringAttribute{MarkdownDescription: "Website URL for identity items.", Optional: true},
 			"company":                    schema.StringAttribute{MarkdownDescription: "Company name for identity items.", Optional: true},
 			"job_title":                  schema.StringAttribute{MarkdownDescription: "Job title for identity items.", Optional: true},
-			"work_email":                 schema.StringAttribute{MarkdownDescription: "Work email for identity items.", Optional: true},
-			"work_phone_number":          schema.StringAttribute{MarkdownDescription: "Work phone number for identity items.", Optional: true},
+			"work_email":                 schema.StringAttribute{MarkdownDescription: "Work email for identity items. pass-cli cannot update it in place: changing it replaces the item.", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
+			"work_phone_number":          schema.StringAttribute{MarkdownDescription: "Work phone number for identity items. pass-cli cannot update it in place: changing it replaces the item.", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 		},
 	}
 }
@@ -686,12 +686,6 @@ func (r *ItemResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		}
 		if plan.JobTitle.ValueString() != state.JobTitle.ValueString() {
 			fields["job_title"] = plan.JobTitle.ValueString()
-		}
-		if plan.WorkEmail.ValueString() != state.WorkEmail.ValueString() {
-			fields["work_email"] = plan.WorkEmail.ValueString()
-		}
-		if plan.WorkPhoneNumber.ValueString() != state.WorkPhoneNumber.ValueString() {
-			fields["work_phone_number"] = plan.WorkPhoneNumber.ValueString()
 		}
 
 		if ssn := getUpdatedSecret(ctx, req, plan.Ssn, state.Ssn, plan.SsnWOVersion, state.SsnWOVersion, "ssn_wo"); ssn != "" {
