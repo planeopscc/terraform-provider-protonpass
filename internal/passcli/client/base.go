@@ -159,9 +159,9 @@ func NewClient(ctx context.Context, runner passcli.Runner) (Client, error) {
 		return nil, fmt.Errorf("detecting pass-cli version: %w", err)
 	}
 	if semver.Compare(version, "v2.2.3") <= 0 {
-		return newClient_X__2_2_3(runner), nil
+		return newClientPre224(runner), nil
 	}
-	return newClient_2_2_4__X(runner), nil
+	return newClient224(runner), nil
 }
 
 // Version returns the pass-cli version as a canonical semver string (e.g. "v2.7.1"),
@@ -182,12 +182,6 @@ func Version(ctx context.Context, runner passcli.Runner) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("could not parse pass-cli version from %q", strings.TrimSpace(string(stdout)))
-}
-
-// HealthCheck verifies that pass-cli is available and a session is active.
-// Success is determined solely by exit code; stdout content is not checked.
-func (c *baseClient) HealthCheck(ctx context.Context) error {
-	return fmt.Errorf("not implemented")
 }
 
 // --- Vault operations ---
