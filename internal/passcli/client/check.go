@@ -1,3 +1,6 @@
+// Copyright (c) PlaneOpsCc
+// SPDX-License-Identifier: MPL-2.0
+
 package client
 
 // Compile-time checks that every implementation satisfies Client.
