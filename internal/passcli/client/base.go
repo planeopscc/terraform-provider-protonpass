@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -164,6 +165,10 @@ func NewClient(ctx context.Context, runner passcli.Runner) (Client, error) {
 	return newClient224(runner), nil
 }
 
+// versionPattern matches a full MAJOR.MINOR.PATCH version, e.g. in
+// "Proton Pass CLI 2.7.1 (cae479b)".
+var versionPattern = regexp.MustCompile(`(?:^|\s)v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\s|$)`)
+
 // Version returns the pass-cli version as a canonical semver string (e.g. "v2.7.1"),
 // suitable for use with golang.org/x/mod/semver.Compare.
 func Version(ctx context.Context, runner passcli.Runner) (string, error) {
@@ -172,14 +177,8 @@ func Version(ctx context.Context, runner passcli.Runner) (string, error) {
 		return "", err
 	}
 
-	for tok := range strings.FieldsSeq(string(stdout)) {
-		v := tok
-		if !strings.HasPrefix(v, "v") {
-			v = "v" + v
-		}
-		if semver.IsValid(v) {
-			return semver.Canonical(v), nil
-		}
+	if m := versionPattern.FindStringSubmatch(string(stdout)); m != nil && semver.IsValid("v"+m[1]) {
+		return semver.Canonical("v" + m[1]), nil
 	}
 	return "", fmt.Errorf("could not parse pass-cli version from %q", strings.TrimSpace(string(stdout)))
 }
