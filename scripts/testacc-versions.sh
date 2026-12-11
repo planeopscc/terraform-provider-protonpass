@@ -23,7 +23,7 @@
 set -euo pipefail
 
 REPO="protonpass/pass-cli"
-VERSIONS="${PASS_CLI_VERSIONS:-2.2.3 2.2.4 latest}"
+VERSIONS="${PASS_CLI_VERSIONS:-2.1.2 latest}" # oldest supported and latest
 GO_TEST_ARGS="${GO_TEST_ARGS:-}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
