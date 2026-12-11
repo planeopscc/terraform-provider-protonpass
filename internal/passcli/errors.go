@@ -17,7 +17,7 @@ type CLIError struct {
 }
 
 func (e *CLIError) Error() string {
-	return fmt.Sprintf("pass-cli %v exited with code %d: %s", RedactArgs(e.Args), e.ExitCode, e.Stderr)
+	return fmt.Sprintf("pass-cli %v exited with code %d: %s", RedactArgs(e.Args), e.ExitCode, RedactSecrets(e.Stderr, e.Args))
 }
 
 func (e *CLIError) Unwrap() error {
