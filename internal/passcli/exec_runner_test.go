@@ -80,3 +80,10 @@ func TestNewExecRunner_InheritsProcessEnv(t *testing.T) {
 		t.Errorf("expected inherited value, got %q", got)
 	}
 }
+
+func TestExecRunner_MissingBinaryKeepsCause(t *testing.T) {
+	_, _, err := passcli.NewExecRunner("/nonexistent/pass-cli", 5*time.Second).Run(t.Context(), "--version")
+	if err == nil || !strings.Contains(err.Error(), "no such file or directory") {
+		t.Errorf("expected the exec error in the message, got %v", err)
+	}
+}

@@ -100,7 +100,7 @@ func (r *AliasResource) Configure(_ context.Context, req resource.ConfigureReque
 		return
 	}
 
-	client, ok := req.ProviderData.(client.Client)
+	c, ok := req.ProviderData.(client.Client)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -109,7 +109,7 @@ func (r *AliasResource) Configure(_ context.Context, req resource.ConfigureReque
 		return
 	}
 
-	r.client = client
+	r.client = c
 }
 
 // Create creates the resource and sets the initial Terraform state.

@@ -198,12 +198,12 @@ func (r *ItemResource) Configure(ctx context.Context, req resource.ConfigureRequ
 	if req.ProviderData == nil {
 		return
 	}
-	client, ok := req.ProviderData.(client.Client)
+	c, ok := req.ProviderData.(client.Client)
 	if !ok {
 		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected client.Client, got: %T.", req.ProviderData))
 		return
 	}
-	r.client = client
+	r.client = c
 }
 
 func getCreatedSecret(ctx context.Context, req resource.CreateRequest, planVal types.String, woAttr string) string {

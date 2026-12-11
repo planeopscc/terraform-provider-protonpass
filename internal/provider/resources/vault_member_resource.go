@@ -85,7 +85,7 @@ func (r *VaultMemberResource) Configure(ctx context.Context, req resource.Config
 		return
 	}
 
-	client, ok := req.ProviderData.(client.Client)
+	c, ok := req.ProviderData.(client.Client)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -94,7 +94,7 @@ func (r *VaultMemberResource) Configure(ctx context.Context, req resource.Config
 		return
 	}
 
-	r.client = client
+	r.client = c
 }
 
 func (r *VaultMemberResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
