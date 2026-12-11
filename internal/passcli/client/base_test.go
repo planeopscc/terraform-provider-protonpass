@@ -421,32 +421,29 @@ func TestDeleteAlias(t *testing.T) {
 	}
 }
 
-func TestGetItemTOTP_Object(t *testing.T) {
-	fixture := testutil.LoadFixture(t, "item_totp.json")
+// Real pass-cli output: field name -> code.
+func TestGetItemTOTP_Login(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"item totp": {Stdout: fixture},
+		"item totp": {Stdout: testutil.LoadFixture(t, "item_totp.json")},
 	})
-	c := client.NewBaseClient(runner)
-	totp, err := c.GetItemTOTP(t.Context(), "item-001", "share-001")
+	totp, err := client.NewBaseClient(runner).GetItemTOTP(t.Context(), "item-001", "share-001")
 	if err != nil {
 		t.Fatalf("GetItemTOTP returned error: %v", err)
 	}
 	if totp.Code != "123456" {
-		t.Errorf("expected 123456, got %q", totp.Code)
+		t.Errorf("expected code 123456, got %q", totp.Code)
 	}
 }
 
-func TestGetItemTOTP_Array(t *testing.T) {
-	fixture := testutil.LoadFixture(t, "item_totp_array.json")
+func TestGetItemTOTP_CustomFields(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"item totp": {Stdout: fixture},
+		"item totp": {Stdout: []byte(`{"zeta": "222222", "alpha": "111111"}`)},
 	})
-	c := client.NewBaseClient(runner)
-	totp, err := c.GetItemTOTP(t.Context(), "item-001", "share-001")
+	totp, err := client.NewBaseClient(runner).GetItemTOTP(t.Context(), "item-001", "share-001")
 	if err != nil {
 		t.Fatalf("GetItemTOTP returned error: %v", err)
 	}
-	if totp.Code != "654321" {
-		t.Errorf("expected 654321, got %q", totp.Code)
+	if totp.Code != "111111" {
+		t.Errorf("expected the first field by name (alpha), got %q", totp.Code)
 	}
 }
