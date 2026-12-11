@@ -115,7 +115,7 @@ runs.
     pass-cli login --pat "$PROTON_PASS_PERSONAL_ACCESS_TOKEN"
     pass-cli info
   env:
-    PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_PAT }}
+    PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ "{{" }} secrets.PROTON_PASS_PAT {{ "}}" }}
 
 - name: Terraform apply
   run: terraform apply -auto-approve
