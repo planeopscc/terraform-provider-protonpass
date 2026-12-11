@@ -56,6 +56,26 @@ func TestVaultRead_NotFound_RemovesFromState(t *testing.T) {
 	}
 }
 
+// TestVaultRead_SetsVaultID checks that Read fills vault_id, which is null after import.
+func TestVaultRead_SetsVaultID(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"vault list": {Stdout: []byte(`{"vaults": [{"vault_id": "vault-abc-123", "share_id": "share-abc-123", "name": "Personal"}]}`)},
+	})
+	r := &VaultResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	state := buildVaultState(t, r, "share-abc-123", "", "")
+
+	resp := &resource.ReadResponse{State: state}
+	r.Read(context.Background(), resource.ReadRequest{State: state}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("unexpected error: %v", resp.Diagnostics)
+	}
+	var got VaultResourceModel
+	resp.Diagnostics.Append(resp.State.Get(context.Background(), &got)...)
+	if got.VaultID.ValueString() != "vault-abc-123" || got.Name.ValueString() != "Personal" {
+		t.Errorf("got vault_id=%q name=%q", got.VaultID.ValueString(), got.Name.ValueString())
+	}
+}
+
 // TestVaultRead_Error_AddsDiagnostic verifies that a CLI error during Read
 // surfaces as an error diagnostic and does not silently drop state.
 func TestVaultRead_Error_AddsDiagnostic(t *testing.T) {
@@ -115,5 +135,20 @@ func TestVaultUpdate_SameNameSkipsAPICall(t *testing.T) {
 		if len(call.Args) >= 2 && call.Args[0] == "vault" && call.Args[1] == "update" {
 			t.Error("expected no vault update CLI call when name is unchanged, but one was made")
 		}
+	}
+}
+
+// TestVaultDelete_NotFound_IsIdempotent checks that deleting an already-deleted vault succeeds.
+func TestVaultDelete_NotFound_IsIdempotent(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"vault delete": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error deleting vault\nCaused by:\n    0: Error getting share\n    1: Share with id share-gone not found"}},
+	})
+	r := &VaultResource{client: testutil.NewFakeClient__x__2_2_3(t, runner)}
+	state := buildVaultState(t, r, "share-gone", "vault-gone", "Gone")
+
+	resp := &resource.DeleteResponse{}
+	r.Delete(context.Background(), resource.DeleteRequest{State: state}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Errorf("expected no error for already-deleted vault, got: %v", resp.Diagnostics)
 	}
 }
