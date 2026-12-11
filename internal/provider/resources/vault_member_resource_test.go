@@ -131,3 +131,24 @@ func TestVaultMemberUpdate_RoleChange(t *testing.T) {
 		t.Error("expected vault member update CLI call when role changes, but none was made")
 	}
 }
+
+// Once a pending invite is accepted, Read resolves it to the real member so
+// that destroy can remove them.
+func TestVaultMemberRead_AcceptedInviteResolves(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"vault member": {Stdout: []byte(`[{"member_share_id": "member-001", "email": "user@example.com", "role": "viewer"}]`)},
+	})
+	r := &VaultMemberResource{client: testutil.NewFakeClient(t, runner)}
+	state := buildVaultMemberState(t, r, "share-abc-123", "user@example.com", "viewer", "pending-user@example.com")
+
+	resp := &resource.ReadResponse{State: state}
+	r.Read(context.Background(), resource.ReadRequest{State: state}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("unexpected error: %v", resp.Diagnostics)
+	}
+	var got VaultMemberResourceModel
+	resp.State.Get(context.Background(), &got)
+	if got.MemberShareID.ValueString() != "member-001" {
+		t.Errorf("expected the accepted member ID, got %q", got.MemberShareID.ValueString())
+	}
+}

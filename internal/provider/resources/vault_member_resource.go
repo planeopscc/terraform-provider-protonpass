@@ -132,7 +132,12 @@ func (r *VaultMemberResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	member, err := r.client.ReadVaultMember(ctx, data.ShareID.ValueString(), data.MemberShareID.ValueString(), "")
+	// A pending invite has a synthetic ID: match it by email once accepted.
+	email := ""
+	if strings.HasPrefix(data.MemberShareID.ValueString(), "pending-") {
+		email = data.Email.ValueString()
+	}
+	member, err := r.client.ReadVaultMember(ctx, data.ShareID.ValueString(), data.MemberShareID.ValueString(), email)
 	if err != nil {
 		if passcli.IsNotFound(err) {
 			tflog.Warn(ctx, "vault_member not found, removing from state", map[string]interface{}{
