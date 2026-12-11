@@ -6,10 +6,9 @@
 #
 # For each version, the platform-specific release is downloaded from
 # https://github.com/protonpass/pass-cli/releases, checked against its
-# .sha256 file (when the release publishes one), extracted into
-# .cache/pass-cli/<version>/ and passed to the tests via
-# PROTONPASS_ACC_CLI_PATH. Downloads are cached, except for "latest" which is
-# resolved to a concrete tag on every run.
+# .sha256 file, extracted into .cache/pass-cli/<version>/ and passed to the
+# tests via PROTONPASS_ACC_CLI_PATH. "latest" is resolved to a release tag on
+# every run; each tag is downloaded once and cached.
 #
 # Usage:
 #   scripts/testacc-versions.sh                # default versions
@@ -17,6 +16,9 @@
 #   GO_TEST_ARGS="-run TestAcc_Vault" scripts/testacc-versions.sh
 #
 # The tests still need an authenticated pass-cli session (pass-cli login).
+# With a Personal Access Token session, also set PROTONPASS_ACC_VAULT_NAME.
+# With OpenTofu, also set TF_ACC_TERRAFORM_PATH and TF_ACC_PROVIDER_HOST
+# (see docs/guides/acceptance-testing.md).
 
 set -euo pipefail
 
@@ -52,7 +54,9 @@ detect_platform() {
 # the API rate limit.
 resolve_latest() {
 	local url
-	url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")"
+	url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")" ||
+		die "could not resolve the latest pass-cli release"
+	[[ "${url##*/}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected latest release URL: $url"
 	echo "${url##*/}"
 }
 
@@ -90,23 +94,19 @@ install_version() {
 	log "downloading $asset ($version)"
 	curl -fsSL -o "$tmp/$asset" "$base/$asset" || die "could not download $base/$asset"
 
-	# Older releases do not publish a checksum for every asset.
-	if curl -fsSL -o "$tmp/$asset.sha256" "$base/$asset.sha256" 2>/dev/null; then
-		local expected actual
-		expected="$(cut -d' ' -f1 <"$tmp/$asset.sha256")"
-		actual="$(sha256_of "$tmp/$asset")"
-		[[ "$expected" == "$actual" ]] || die "checksum mismatch for $asset: expected $expected, got $actual"
-	else
-		log "no checksum published for $asset, skipping verification"
-	fi
+	curl -fsSL -o "$tmp/$asset.sha256" "$base/$asset.sha256" || die "could not download $base/$asset.sha256"
+	local expected actual
+	expected="$(cut -d' ' -f1 <"$tmp/$asset.sha256")"
+	actual="$(sha256_of "$tmp/$asset")"
+	[[ "$expected" == "$actual" ]] || die "checksum mismatch for $asset: expected $expected, got $actual"
 
-	mkdir -p "$dir"
+	# install_version runs in $(...), where set -e does not apply.
+	mkdir -p "$dir" || die "could not create $dir"
 	if [[ "$asset" == *.zip ]]; then
 		# The Windows archive ships pass-cli.exe along with the DLLs it needs.
-		unzip -q -o "$tmp/$asset" -d "$dir"
+		unzip -q -o "$tmp/$asset" -d "$dir" || { rm -rf "$dir"; die "could not extract $asset"; }
 	else
-		mv "$tmp/$asset" "$bin"
-		chmod +x "$bin"
+		mv "$tmp/$asset" "$bin" && chmod +x "$bin" || { rm -rf "$dir"; die "could not install $bin"; }
 	fi
 	rm -rf "$tmp"
 	[[ -x "$bin" ]] || die "$bin missing after extraction"
@@ -138,12 +138,16 @@ main() {
 		# GO_TEST_ARGS is intentionally unquoted to split it into arguments.
 		status=0
 		# shellcheck disable=SC2086
-		PROTONPASS_ACC_CLI_PATH="$bin" TF_ACC=1 \
-			go test -count=1 -v -cover -timeout 120m $GO_TEST_ARGS ./... 2>&1 | tee "$logfile" || status=$?
+		(cd "$ROOT" && PROTONPASS_ACC_CLI_PATH="$bin" TF_ACC=1 \
+			go test -count=1 -v -cover -timeout 120m $GO_TEST_ARGS ./... 2>&1) | tee "$logfile" || status=$?
 
-		local skips
+		local skips passes
 		skips="$(grep -c -- '--- SKIP' "$logfile" || true)"
-		if [[ "$status" == 0 ]]; then
+		passes="$(grep -c -- '--- PASS' "$logfile" || true)"
+		if [[ "$status" == 0 && "$passes" == 0 ]]; then
+			results+=("FAIL  $tag  (no test ran, $skips skipped, log: $logfile)")
+			failed=1
+		elif [[ "$status" == 0 ]]; then
 			results+=("PASS  $tag  ($skips skipped)")
 		else
 			results+=("FAIL  $tag  ($skips skipped, log: $logfile)")
@@ -153,7 +157,7 @@ main() {
 
 	echo
 	log "summary"
-	printf '    %s\n' "${results[@]}"
+	printf '    %s\n' ${results[@]+"${results[@]}"}
 	exit "$failed"
 }
 
