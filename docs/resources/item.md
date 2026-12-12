@@ -32,7 +32,9 @@ resource "protonpass_item" "example_note" {
   share_id = protonpass_vault.example.share_id
   type     = "note"
   title    = "My Note"
-  note_wo  = "This is a super secret note."
+
+  note_wo         = "This is a super secret note."
+  note_wo_version = 1
 }
 
 # Example 3: Create a Credit Card Item
