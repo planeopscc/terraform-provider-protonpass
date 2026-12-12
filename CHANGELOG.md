@@ -1,5 +1,9 @@
 ## 2.0.0 (Unreleased)
 
+Thanks to @GerkinDev (Alexandre Germain-Raffier) for #44, the groundwork of this
+release: the pass-cli client interface, version detection, error kinds, the
+multi-version acceptance script and Windows test support.
+
 ### Breaking Changes
 - pass-cli >= 2.1.2 is required; older releases are rejected at provider
   configuration with a clear error. Every release from 2.1.2 to 2.8.1 was
