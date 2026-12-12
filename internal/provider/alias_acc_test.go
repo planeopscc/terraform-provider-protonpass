@@ -25,6 +25,7 @@ const aliasAddr = "protonpass_alias.test"
 
 // Creates a single alias: aliases count against the account quota.
 func TestAccAlias(t *testing.T) {
+	testutil.SkipIfNotAcc(t)
 	prefix := fmt.Sprintf("tfacc%d", time.Now().UnixNano()%1e9)
 	config := testAccVault(t) + fmt.Sprintf(`
 resource "protonpass_alias" "test" {
