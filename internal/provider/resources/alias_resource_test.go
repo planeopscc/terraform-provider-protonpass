@@ -112,7 +112,7 @@ func TestAliasDelete_AlreadyTrashed(t *testing.T) {
 		"item trash": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error trashing item\nCaused by:\n    0: Error creating trash item request\n    1: Item must be in Active state to be trashed. Current state: Trashed"}},
 	})
 	r := &AliasResource{client: testutil.NewFakeClient(t, runner)}
-	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
+	state := buildAliasState(t, r, "alias-001", "share-002", "otherpfx", "otherpfx@passmail.net")
 
 	resp := &resource.DeleteResponse{}
 	r.Delete(context.Background(), resource.DeleteRequest{State: state}, resp)

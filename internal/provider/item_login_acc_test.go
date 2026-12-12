@@ -261,3 +261,39 @@ func TestAccItemLoginCommaURL(t *testing.T) {
 		},
 	})
 }
+
+// Empty strings stay empty, and items other than notes keep their note.
+func TestAccItemLoginEmptyStringsAndNote(t *testing.T) {
+	title := testAccName(t, "login-note")
+	config := func(note string) string {
+		return testAccVault(t) + fmt.Sprintf(`
+resource "protonpass_item" "login" {
+  share_id            = local.share_id
+  type                = "login"
+  title               = %q
+  username            = ""
+  email               = ""
+  note                = %q
+  destroy_permanently = true
+}
+`, title, note)
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProviders,
+		Steps: []resource.TestStep{
+			{
+				Config: config("note 1"),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("username"), knownvalue.StringExact("")),
+					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("note"), knownvalue.StringExact("note 1")),
+				},
+			},
+			{
+				Config: config("note 2"),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("note"), knownvalue.StringExact("note 2")),
+				},
+			},
+		},
+	})
+}
