@@ -333,7 +333,7 @@ func TestAddVaultMember(t *testing.T) {
 		"vault member": {Stdout: fixture},
 	})
 	c := client.NewBaseClient(runner)
-	member, err := c.AddVaultMember(t.Context(), "share-abc-123", "user@example.com", "admin")
+	member, err := c.AddVaultMember(t.Context(), "share-abc-123", "user@example.com", "manager")
 	if err != nil {
 		t.Fatalf("AddVaultMember returned error: %v", err)
 	}
@@ -352,8 +352,8 @@ func TestReadVaultMember_Found(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadVaultMember returned error: %v", err)
 	}
-	if member.Role != "readonly" {
-		t.Errorf("expected readonly role, got %q", member.Role)
+	if member.Role != "Viewer" {
+		t.Errorf("expected Viewer role, got %q", member.Role)
 	}
 }
 
@@ -373,7 +373,7 @@ func TestUpdateVaultMemberRole(t *testing.T) {
 		"vault member": {Stdout: []byte("")},
 	})
 	c := client.NewBaseClient(runner)
-	err := c.UpdateVaultMemberRole(t.Context(), "share-abc-123", "member-001", "readonly")
+	err := c.UpdateVaultMemberRole(t.Context(), "share-abc-123", "member-001", "viewer")
 	if err != nil {
 		t.Fatalf("UpdateVaultMemberRole returned error: %v", err)
 	}

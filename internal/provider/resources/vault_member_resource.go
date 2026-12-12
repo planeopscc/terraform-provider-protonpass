@@ -150,7 +150,9 @@ func (r *VaultMemberResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	data.Email = types.StringValue(member.Email)
+	if !strings.EqualFold(data.Email.ValueString(), member.Email) {
+		data.Email = types.StringValue(member.Email)
+	}
 	data.MemberShareID = types.StringValue(member.MemberShareID)
 	if member.Role != "unknown" {
 		data.Role = types.StringValue(strings.ToLower(member.Role))

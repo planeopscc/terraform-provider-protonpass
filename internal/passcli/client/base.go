@@ -125,12 +125,12 @@ func (c *cliClient) confirmItemGone(ctx context.Context, itemID, shareID string,
 		return cause
 	}
 	var resp struct {
-		Items []passcli.ItemRawJSON `json:"items"`
+		Items *[]passcli.ItemRawJSON `json:"items"`
 	}
-	if json.Unmarshal(stdout, &resp) != nil {
-		return cause
+	if json.Unmarshal(stdout, &resp) != nil || resp.Items == nil {
+		return cause // unexpected output: absence not confirmed
 	}
-	for _, item := range resp.Items {
+	for _, item := range *resp.Items {
 		if item.ID == itemID {
 			return cause
 		}
@@ -200,12 +200,15 @@ func (c *cliClient) ListVaults(ctx context.Context) ([]passcli.VaultJSON, error)
 		return nil, err
 	}
 	var resp struct {
-		Vaults []passcli.VaultJSON `json:"vaults"`
+		Vaults *[]passcli.VaultJSON `json:"vaults"`
 	}
 	if err := json.Unmarshal(stdout, &resp); err != nil {
 		return nil, fmt.Errorf("failed to parse vault list JSON: %w", err)
 	}
-	return resp.Vaults, nil
+	if resp.Vaults == nil {
+		return nil, fmt.Errorf("vault list returned no vaults array")
+	}
+	return *resp.Vaults, nil
 }
 
 // CreateVault creates a new vault and returns its details.
