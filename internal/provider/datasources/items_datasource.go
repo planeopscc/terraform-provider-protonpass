@@ -45,7 +45,7 @@ func (d *ItemsDataSource) Metadata(ctx context.Context, req datasource.MetadataR
 
 func (d *ItemsDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Lists all items in a Proton Pass vault.",
+		MarkdownDescription: "Lists the active (not trashed) items of a Proton Pass vault.",
 		Attributes: map[string]schema.Attribute{
 			"share_id": schema.StringAttribute{
 				MarkdownDescription: "Share ID of the vault to list items from.",

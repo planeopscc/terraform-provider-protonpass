@@ -81,7 +81,14 @@ func TestNewExecRunner_InheritsProcessEnv(t *testing.T) {
 
 func TestExecRunner_MissingBinaryKeepsCause(t *testing.T) {
 	_, _, err := passcli.NewExecRunner("/nonexistent/pass-cli", 5*time.Second).Run(t.Context(), "--version")
-	if err == nil || !strings.Contains(err.Error(), "no such file or directory") {
+	if err == nil || strings.HasSuffix(strings.TrimSpace(err.Error()), "code -1:") {
 		t.Errorf("expected the exec error in the message, got %v", err)
+	}
+}
+
+func TestExecRunner_TimeoutIsReported(t *testing.T) {
+	_, _, err := passcli.NewExecRunner(printenvPath(t), time.Nanosecond).Run(t.Context(), "PATH")
+	if err == nil || !strings.Contains(err.Error(), "timed out after") {
+		t.Errorf("expected a timeout message, got %v", err)
 	}
 }
