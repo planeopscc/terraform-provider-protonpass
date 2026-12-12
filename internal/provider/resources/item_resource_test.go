@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -289,5 +290,24 @@ func TestMapItemToModel_UnmodelledKindImportFails(t *testing.T) {
 	data := ItemResourceModel{Type: types.StringNull(), URLs: types.ListNull(types.StringType)}
 	if diags := r.mapItemToModel(context.Background(), &passcli.ItemJSON{ItemID: "a1", Type: "alias"}, &data); !diags.HasError() {
 		t.Error("expected an error for an alias imported as protonpass_item")
+	}
+}
+
+func TestSameWifiSecurity(t *testing.T) {
+	tests := []struct {
+		state, plan string
+		keepState   bool
+	}{
+		{"wpa2", "WPA2", true},
+		{"none", "open", true},
+		{"wpa2", "wpa3", false},
+	}
+	for _, tt := range tests {
+		req := planmodifier.StringRequest{StateValue: types.StringValue(tt.state), PlanValue: types.StringValue(tt.plan)}
+		resp := &planmodifier.StringResponse{PlanValue: req.PlanValue}
+		sameWifiSecurity{}.PlanModifyString(context.Background(), req, resp)
+		if got := resp.PlanValue.ValueString() == tt.state; got != tt.keepState {
+			t.Errorf("state %q plan %q: kept state = %v, want %v", tt.state, tt.plan, got, tt.keepState)
+		}
 	}
 }

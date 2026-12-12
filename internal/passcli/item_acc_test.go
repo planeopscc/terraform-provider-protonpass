@@ -127,10 +127,12 @@ func TestAcc_ItemLifecycle(t *testing.T) {
 
 	for _, tt := range tests {
 		item, err := tt.create()
+		if item != nil && item.ItemID != "" {
+			created[tt.kind] = item // cleaned up even if the read-back failed
+		}
 		if err != nil {
 			t.Fatalf("create %s: %v", tt.kind, err)
 		}
-		created[tt.kind] = item
 		if item.ItemID == "" || item.Type != tt.kind {
 			t.Errorf("create %s: got id=%q type=%q", tt.kind, item.ItemID, item.Type)
 		}
