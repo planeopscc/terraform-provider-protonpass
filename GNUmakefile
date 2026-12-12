@@ -9,8 +9,10 @@ install: build
 lint:
 	golangci-lint run
 
+# Formats examples and generates docs with Terraform or OpenTofu.
 generate:
 	cd tools; go generate ./...
+	"$(BASH)" scripts/generate-docs.sh
 
 fmt:
 	gofmt -s -w -e .

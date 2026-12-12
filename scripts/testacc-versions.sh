@@ -28,6 +28,8 @@ GO_TEST_ARGS="${GO_TEST_ARGS:-}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE_DIR="${PASS_CLI_CACHE_DIR:-$ROOT/.cache/pass-cli}"
+# go test runs each package from its own directory: the path must be absolute.
+mkdir -p "$CACHE_DIR" && CACHE_DIR="$(cd "$CACHE_DIR" && pwd)"
 
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -104,7 +106,10 @@ install_version() {
 	mkdir -p "$dir" || die "could not create $dir"
 	if [[ "$asset" == *.zip ]]; then
 		# The Windows archive ships pass-cli.exe along with the DLLs it needs.
-		unzip -q -o "$tmp/$asset" -d "$dir" || { rm -rf "$dir"; die "could not extract $asset"; }
+		# Extract next to the cache, then move: an interrupted unzip never leaves
+		# a partial release in $dir.
+		unzip -q -o "$tmp/$asset" -d "$tmp/out" && rm -rf "$dir" && mv "$tmp/out" "$dir" ||
+			{ rm -rf "$dir"; die "could not extract $asset"; }
 	else
 		mv "$tmp/$asset" "$bin" && chmod +x "$bin" || { rm -rf "$dir"; die "could not install $bin"; }
 	fi

@@ -12,6 +12,3 @@ import (
 
 // Generate copyright headers
 //go:generate go run github.com/hashicorp/copywrite headers -d .. --config ../.copywrite.hcl
-
-// Format the examples and generate documentation, with Terraform or OpenTofu.
-//go:generate bash ../scripts/generate-docs.sh
