@@ -1,4 +1,4 @@
-## 2.0.0 (Unreleased)
+## 2.0.0 (2026-12-12)
 
 Thanks to @GerkinDev (Alexandre Germain-Raffier) for #44, the groundwork of this
 release: the pass-cli client interface, version detection, error kinds, the
