@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -144,7 +145,7 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 			"password":            schema.StringAttribute{MarkdownDescription: "Password for login or WiFi items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"password_wo":         schema.StringAttribute{MarkdownDescription: "Write-only password. Use this instead of `password` to avoid storing the password in state.", Optional: true, Sensitive: true, WriteOnly: true, Validators: []validator.String{stringvalidator.AlsoRequires(path.MatchRoot("password_wo_version")), stringvalidator.ConflictsWith(path.MatchRoot("password"))}},
 			"password_wo_version": schema.Int64Attribute{MarkdownDescription: "Version counter for `password_wo`. Increment to trigger a password update.", Optional: true, Validators: []validator.Int64{int64validator.ConflictsWith(path.MatchRoot("password"))}},
-			"urls":                schema.ListAttribute{MarkdownDescription: "List of URLs associated with the login item.", Optional: true, ElementType: types.StringType},
+			"urls":                schema.ListAttribute{MarkdownDescription: "List of URLs associated with the login item. Changing it to a list containing a comma replaces the item: pass-cli splits updated URLs on commas.", Optional: true, ElementType: types.StringType, PlanModifiers: []planmodifier.List{listplanmodifier.RequiresReplaceIf(urlsWithComma, "Replaces the item when the new URLs contain a comma.", "Replaces the item when the new URLs contain a comma.")}},
 
 			"note":            schema.StringAttribute{MarkdownDescription: "Note content.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"note_wo":         schema.StringAttribute{MarkdownDescription: "Write-only note content.", Optional: true, Sensitive: true, WriteOnly: true, Validators: []validator.String{stringvalidator.AlsoRequires(path.MatchRoot("note_wo_version")), stringvalidator.ConflictsWith(path.MatchRoot("note"))}},
@@ -384,6 +385,17 @@ func sameKeyOrStored(prev types.String, stored string) types.String {
 		return prev
 	}
 	return setString(stored)
+}
+
+// urlsWithComma requires replacement when changed URLs contain a comma:
+// item update splits urls on commas, while item create keeps each --url.
+func urlsWithComma(ctx context.Context, req planmodifier.ListRequest, resp *listplanmodifier.RequiresReplaceIfFuncResponse) {
+	if req.StateValue.IsNull() || req.PlanValue.IsUnknown() || req.PlanValue.Equal(req.StateValue) {
+		return
+	}
+	var urls []string
+	req.PlanValue.ElementsAs(ctx, &urls, false)
+	resp.RequiresReplace = slices.ContainsFunc(urls, func(u string) bool { return strings.Contains(u, ",") })
 }
 
 // ignoreWhitespaceChange keeps the state value when the configured value only

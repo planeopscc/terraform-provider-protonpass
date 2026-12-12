@@ -240,3 +240,24 @@ resource "protonpass_item" "login" {
 		},
 	})
 }
+
+// item update splits urls on commas: such a change replaces the item instead.
+func TestAccItemLoginCommaURL(t *testing.T) {
+	title := testAccName(t, "login-comma")
+	comma := "https://maps.example.com/@48.85,2.29,15z"
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProviders,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccLoginConfig(t, title, "u", "p", "c@example.com", `["https://a.example.com"]`),
+			},
+			{
+				Config:           testAccLoginConfig(t, title, "u", "p", "c@example.com", fmt.Sprintf("[%q]", comma)),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(loginAddr, plancheck.ResourceActionDestroyBeforeCreate)}},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("urls"), knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact(comma)})),
+				},
+			},
+		},
+	})
+}
