@@ -3,7 +3,10 @@
 
 package passcli
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // RedactArgs returns a copy of args with sensitive values replaced by [REDACTED].
 // It handles three forms:
@@ -86,8 +89,11 @@ func RedactArgs(args []string) []string {
 }
 
 // RedactSecrets hides in text every value that RedactArgs hides in args, so
-// that pass-cli output quoting an argument cannot leak it.
+// that pass-cli output quoting an argument cannot leak it. Short values (PIN,
+// CVV) could match unrelated text and be guessed from the redaction, so any
+// line containing one is dropped instead.
 func RedactSecrets(text string, args []string) string {
+	var secrets []string
 	for i, redacted := range RedactArgs(args) {
 		if redacted == args[i] {
 			continue
@@ -97,8 +103,28 @@ func RedactSecrets(text string, args []string) string {
 			secret = args[i][eq+1:]
 		}
 		if secret != "" {
-			text = strings.ReplaceAll(text, secret, "[REDACTED]")
+			secrets = append(secrets, secret)
 		}
 	}
-	return text
+	// Longest first, so a short secret inside a longer one cannot uncover it.
+	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
+
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		for _, secret := range secrets {
+			if len(secret) < minInlineRedaction {
+				if strings.Contains(line, secret) {
+					line = "[REDACTED LINE]"
+					break
+				}
+				continue
+			}
+			line = strings.ReplaceAll(line, secret, "[REDACTED]")
+		}
+		lines[i] = line
+	}
+	return strings.Join(lines, "\n")
 }
+
+// minInlineRedaction is the shortest secret replaced in place.
+const minInlineRedaction = 6
