@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
@@ -129,7 +130,7 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Required:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators: []validator.String{
-					stringvalidator.OneOf("login", "note", "credit-card", "wifi", "ssh-key", "identity"),
+					stringvalidator.OneOf(itemTypes...),
 				},
 			},
 			"title":               schema.StringAttribute{MarkdownDescription: "The title of the item.", Required: true},
@@ -465,11 +466,15 @@ func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSO
 	data.ItemID = types.StringValue(item.ItemID)
 	data.ShareID = types.StringValue(item.ShareID)
 
-	// Set type from the remote object so import works correctly.
-	// During a normal plan/apply data.Type is already known from config;
-	// after ImportState it is null, so we must derive it from the item.
-	if item.Type != "" {
+	// Type comes from the remote item (needed after import). Kinds this
+	// resource does not model (alias, custom) keep the known type, as in 1.2.0.
+	switch {
+	case slices.Contains(itemTypes, item.Type):
 		data.Type = types.StringValue(item.Type)
+	case data.Type.IsNull() || data.Type.IsUnknown():
+		diags.AddError("Unsupported item type",
+			fmt.Sprintf("Item %q is of type %q, which protonpass_item does not manage (use protonpass_alias for aliases).", item.ItemID, item.Type))
+		return diags
 	}
 
 	itemType := data.Type.ValueString()
@@ -765,6 +770,9 @@ func (r *ItemResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 }
+
+// itemTypes are the item types this resource manages.
+var itemTypes = []string{"login", "note", "credit-card", "wifi", "ssh-key", "identity"}
 
 // writeOnlySecrets maps each secret attribute to the version attribute of its
 // write-only counterpart.

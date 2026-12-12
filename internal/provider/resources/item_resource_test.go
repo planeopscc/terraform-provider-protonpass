@@ -270,3 +270,24 @@ func TestItemCreate_ReadBackFailureKeepsItemInState(t *testing.T) {
 		t.Errorf("expected item_id in state, got %q", got.ItemID.ValueString())
 	}
 }
+
+// An alias tracked as a note (possible in 1.2.0) keeps its type: no replacement.
+func TestMapItemToModel_UnmodelledKindKeepsType(t *testing.T) {
+	r := &ItemResource{}
+	data := ItemResourceModel{Type: types.StringValue("note"), URLs: types.ListNull(types.StringType)}
+	if diags := r.mapItemToModel(context.Background(), &passcli.ItemJSON{ItemID: "a1", Type: "alias"}, &data); diags.HasError() {
+		t.Fatalf("unexpected error: %v", diags)
+	}
+	if data.Type.ValueString() != "note" {
+		t.Errorf("expected type note to be kept, got %q", data.Type.ValueString())
+	}
+}
+
+// Importing an item of an unmodelled kind is rejected.
+func TestMapItemToModel_UnmodelledKindImportFails(t *testing.T) {
+	r := &ItemResource{}
+	data := ItemResourceModel{Type: types.StringNull(), URLs: types.ListNull(types.StringType)}
+	if diags := r.mapItemToModel(context.Background(), &passcli.ItemJSON{ItemID: "a1", Type: "alias"}, &data); !diags.HasError() {
+		t.Error("expected an error for an alias imported as protonpass_item")
+	}
+}
