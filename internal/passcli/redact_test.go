@@ -145,7 +145,7 @@ func TestRedactArgs_PreservesStructuralArgs(t *testing.T) {
 
 func TestRedactSecrets(t *testing.T) {
 	args := []string{"item", "create", "credit-card", "--number=4111111111111111", "--pin", "9876", "--field", "password=hunter2", "--title=visible"}
-	stderr := "invalid value '4111111111111111' for '--number'; pin 9876; password hunter2; title visible"
+	stderr := "invalid value '4111111111111111' for '--number'\npin 9876\npassword hunter2\ntitle visible"
 	got := passcli.RedactSecrets(stderr, args)
 	for _, secret := range []string{"4111111111111111", "9876", "hunter2"} {
 		if strings.Contains(got, secret) {
@@ -154,5 +154,20 @@ func TestRedactSecrets(t *testing.T) {
 	}
 	if !strings.Contains(got, "visible") {
 		t.Errorf("non-secret value redacted: %s", got)
+	}
+}
+
+// Short secrets must not be revealed by where the redaction lands.
+func TestRedactSecrets_ShortValues(t *testing.T) {
+	args := []string{"item", "create", "credit-card", "--cvv=365", "--pin=2026", "--number=4532015112830366"}
+	stderr := "2026-12-02T12:56:54Z ERROR main.rs:365: no session\nError: card 4532015112830366 rejected"
+	got := passcli.RedactSecrets(stderr, args)
+	for _, leak := range []string{"2026", "365", "4532", "0366"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("%q leaked: %s", leak, got)
+		}
+	}
+	if !strings.Contains(got, "rejected") {
+		t.Errorf("unrelated text should be kept: %s", got)
 	}
 }
