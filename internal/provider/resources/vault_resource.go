@@ -84,15 +84,17 @@ func (r *VaultResource) Create(ctx context.Context, req resource.CreateRequest, 
 	tflog.Debug(ctx, "creating vault", map[string]interface{}{"name": data.Name.ValueString()})
 
 	vault, err := r.client.CreateVault(ctx, data.Name.ValueString())
+	if vault != nil && vault.ShareID != "" {
+		// Track the vault even if it could not be read back: Terraform taints
+		// it instead of creating a second one on the next apply.
+		data.ShareID = types.StringValue(vault.ShareID)
+		data.VaultID = types.StringValue(vault.VaultID)
+		data.Name = types.StringValue(vault.Name)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to create vault", err.Error())
-		return
 	}
-
-	data.ShareID = types.StringValue(vault.ShareID)
-	data.VaultID = types.StringValue(vault.VaultID)
-	data.Name = types.StringValue(vault.Name)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
 func (r *VaultResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

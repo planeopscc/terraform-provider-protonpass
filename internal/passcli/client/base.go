@@ -219,7 +219,12 @@ func (c *cliClient) CreateVault(ctx context.Context, name string) (*passcli.Vaul
 	if shareID == "" || strings.ContainsAny(shareID, " \t\n") {
 		return nil, fmt.Errorf("pass-cli printed no share ID after creating vault %q", name)
 	}
-	return c.ReadVault(ctx, shareID)
+	vault, err := c.ReadVault(ctx, shareID)
+	if err != nil {
+		// Still return the ID so the caller can track the vault.
+		return &passcli.VaultJSON{ShareID: shareID, Name: name}, err
+	}
+	return vault, nil
 }
 
 // ReadVault reads a vault by share ID.

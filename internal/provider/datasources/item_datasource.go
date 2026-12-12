@@ -91,7 +91,7 @@ func (d *ItemDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 				Computed:            true,
 			},
 			"title":               schema.StringAttribute{Computed: true, MarkdownDescription: "Title of the item."},
-			"note":                schema.StringAttribute{Computed: true, MarkdownDescription: "Note content."},
+			"note":                schema.StringAttribute{Computed: true, Sensitive: true, MarkdownDescription: "Note content."},
 			"create_time":         schema.StringAttribute{Computed: true, MarkdownDescription: "Creation timestamp."},
 			"modify_time":         schema.StringAttribute{Computed: true, MarkdownDescription: "Last modification timestamp."},
 			"username":            schema.StringAttribute{Computed: true, MarkdownDescription: "Username."},
