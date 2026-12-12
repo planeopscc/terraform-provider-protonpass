@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -337,8 +338,40 @@ func (r *ItemResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 
+	// Only item create note takes a note: set it afterwards for other types.
+	if note := getCreatedSecret(ctx, req, data.Note, "note_wo"); itemType != "note" && note != "" {
+		err = r.client.UpdateItem(ctx, item.ItemID, shareID, map[string]string{"note": note})
+		if err == nil {
+			var read *passcli.ItemJSON
+			if read, err = r.client.ReadItem(ctx, item.ItemID, shareID); err == nil {
+				item = read
+			}
+		}
+		if err != nil {
+			resp.Diagnostics.Append(r.mapItemToModel(ctx, item, &data)...)
+			resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+			resp.Diagnostics.AddError("Failed to set item note", err.Error())
+			return
+		}
+	}
+
 	resp.Diagnostics.Append(r.mapItemToModel(ctx, item, &data)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// keepEmptyStrings keeps a known "" where pass-cli returns nothing (mapped to
+// null), so that `attr = ""` in config does not cause an inconsistent result.
+func keepEmptyStrings(prev, data *ItemResourceModel) {
+	p, d := reflect.ValueOf(prev).Elem(), reflect.ValueOf(data).Elem()
+	for i := range d.NumField() {
+		old, ok := p.Field(i).Interface().(types.String)
+		if !ok {
+			continue
+		}
+		if cur, ok := d.Field(i).Interface().(types.String); ok && cur.IsNull() && !old.IsNull() && !old.IsUnknown() && old.ValueString() == "" {
+			d.Field(i).Set(reflect.ValueOf(old))
+		}
+	}
 }
 
 // wifiSecurity keeps the configured value when Proton Pass stored the same
@@ -443,6 +476,7 @@ func setString(s string) types.String {
 
 func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSON, data *ItemResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
+	prev := *data
 	prevSecurity := data.Security
 	prevURLs := data.URLs
 	prevPrivateKey := data.PrivateKey
@@ -558,6 +592,8 @@ func (r *ItemResource) mapItemToModel(ctx context.Context, item *passcli.ItemJSO
 		data.WorkPhoneNumber = setString(item.WorkPhoneNumber)
 	}
 
+	keepEmptyStrings(&prev, data)
+
 	// Secrets managed through a write-only attribute never go to state.
 	if !data.PasswordWOVersion.IsNull() {
 		data.Password = types.StringNull()
@@ -649,6 +685,11 @@ func (r *ItemResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 	itemType := plan.Type.ValueString()
 
+	// Every item type has a note.
+	if n := getUpdatedSecret(ctx, req, plan.Note, state.Note, plan.NoteWOVersion, state.NoteWOVersion, "note_wo"); n != "" {
+		fields["note"] = n
+	}
+
 	switch itemType {
 	case "login":
 		if plan.Username.ValueString() != state.Username.ValueString() {
@@ -663,10 +704,6 @@ func (r *ItemResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		// pass-cli replaces the whole list from a comma-separated value.
 		if !plan.URLs.Equal(state.URLs) {
 			fields["urls"] = strings.Join(getURLs(ctx, plan), ", ")
-		}
-	case "note":
-		if n := getUpdatedSecret(ctx, req, plan.Note, state.Note, plan.NoteWOVersion, state.NoteWOVersion, "note_wo"); n != "" {
-			fields["note"] = n
 		}
 	case "credit-card":
 		if plan.CardholderName.ValueString() != state.CardholderName.ValueString() {
