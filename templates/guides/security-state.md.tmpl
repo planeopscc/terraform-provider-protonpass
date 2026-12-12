@@ -147,6 +147,14 @@ resource "protonpass_item" "app_db" {
 Increment `password_wo_version` (or any `*_wo_version` counter) to trigger an
 update without Terraform comparing old and new secret values.
 
+## Secrets on the pass-cli Command Line
+
+The provider passes item secrets to `pass-cli` as command-line arguments
+(for example `--password=...` or `--field password=...`): `pass-cli item
+update` has no other way to receive them. While a command runs, other users
+of the same machine can read its arguments with tools such as `ps`. Run
+Terraform on a machine or CI runner that is not shared with untrusted users.
+
 ## Summary
 
 | Risk | Mitigation |
