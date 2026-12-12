@@ -75,7 +75,7 @@ output "identity_email" {
 - `last_name` (String) Last name for identity items.
 - `middle_name` (String) Middle name for identity items.
 - `modify_time` (String) Last modification timestamp.
-- `note` (String) Note content.
+- `note` (String, Sensitive) Note content.
 - `number` (String, Sensitive) Card number.
 - `organization` (String) Organization for identity items.
 - `password` (String, Sensitive) Password.

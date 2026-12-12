@@ -467,3 +467,15 @@ func TestNewClientMinimumVersion(t *testing.T) {
 		}
 	}
 }
+
+// A vault created but not read back still returns its share ID.
+func TestCreateVault_ReadBackFailureKeepsID(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"vault create": {Stdout: []byte("share-new\n")},
+		"vault list":   {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: network down"}},
+	})
+	vault, err := client.NewBaseClient(runner).CreateVault(t.Context(), "Prod")
+	if err == nil || vault == nil || vault.ShareID != "share-new" {
+		t.Fatalf("expected the share ID with an error, got %+v, %v", vault, err)
+	}
+}
