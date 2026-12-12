@@ -71,7 +71,7 @@ func (d *ItemDataSource) Metadata(ctx context.Context, req datasource.MetadataRe
 
 func (d *ItemDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Reads a specific Proton Pass item by name and share ID.",
+		MarkdownDescription: "Reads an active (not trashed) Proton Pass item by name and share ID.",
 		Attributes: map[string]schema.Attribute{
 			"item_id": schema.StringAttribute{
 				MarkdownDescription: "Item ID.",

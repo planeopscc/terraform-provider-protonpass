@@ -638,9 +638,7 @@ func (r *ItemResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	// A trashed item is treated as absent: Terraform will plan to re-create it.
-	// Create already handles restore-from-trash, so the full round-trip is preserved.
-	// Read must never mutate remote state (no untrash here).
+	// A trashed item is treated as absent: Terraform plans a new one.
 	if item.State == "Trashed" {
 		resp.State.RemoveResource(ctx)
 		return

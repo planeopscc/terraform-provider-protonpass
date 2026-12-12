@@ -6,6 +6,8 @@ package passcli
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -74,8 +76,16 @@ func (r *ExecRunner) Run(ctx context.Context, args ...string) ([]byte, []byte, e
 			Args:     args,
 			ExitCode: exitCode,
 			Stderr:   stderr.String(),
-			Err:      err,
+			Err:      timeoutCause(ctx, r.timeout, err),
 		}
 	}
 	return stdout.Bytes(), stderr.Bytes(), nil
+}
+
+// timeoutCause reports a deadline hit as a timeout instead of "signal: killed".
+func timeoutCause(ctx context.Context, timeout time.Duration, err error) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("timed out after %s: %w", timeout, context.DeadlineExceeded)
+	}
+	return err
 }

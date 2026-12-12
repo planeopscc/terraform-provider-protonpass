@@ -3,12 +3,12 @@
 page_title: "protonpass_items Data Source - protonpass"
 subcategory: ""
 description: |-
-  Lists all items in a Proton Pass vault.
+  Lists the active (not trashed) items of a Proton Pass vault.
 ---
 
 # protonpass_items (Data Source)
 
-Lists all items in a Proton Pass vault.
+Lists the active (not trashed) items of a Proton Pass vault.
 
 ## Example Usage
 

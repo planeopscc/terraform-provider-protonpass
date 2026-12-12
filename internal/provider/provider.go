@@ -102,7 +102,7 @@ func (p *ProtonPassProvider) Configure(ctx context.Context, req provider.Configu
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Proton Pass CLI Not Available",
-			fmt.Sprintf("Could not run %q --version. "+
+			fmt.Sprintf("pass-cli at %q is missing, unreadable or too old. "+
 				"Ensure pass-cli >= 2.1.2 is installed at this path.\n\nError: %s", cliPath, err),
 		)
 		return

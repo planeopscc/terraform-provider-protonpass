@@ -3,12 +3,12 @@
 page_title: "protonpass_item Data Source - protonpass"
 subcategory: ""
 description: |-
-  Reads a specific Proton Pass item by name and share ID.
+  Reads an active (not trashed) Proton Pass item by name and share ID.
 ---
 
 # protonpass_item (Data Source)
 
-Reads a specific Proton Pass item by name and share ID.
+Reads an active (not trashed) Proton Pass item by name and share ID.
 
 ## Example Usage
 
