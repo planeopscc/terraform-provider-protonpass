@@ -54,7 +54,7 @@ func importStep() resource.TestStep {
 		ImportStateVerify:                    true,
 		ImportStateIdFunc:                    testAccItemImportID(itemAddr),
 		ImportStateVerifyIdentifierAttribute: "item_id",
-		ImportStateVerifyIgnore:              []string{"destroy_permanently"},
+		ImportStateVerifyIgnore:              []string{"destroy_permanently", "generate"},
 	}
 }
 
@@ -184,6 +184,18 @@ func TestAccItemSSHKeyGenerate(t *testing.T) {
 				s.ImportStateVerifyIgnore = append(s.ImportStateVerifyIgnore, "generate", "key_type", "comment")
 				return s
 			}(),
+			{
+				// Importing with the generating config must not replace the key.
+				ResourceName:       itemAddr,
+				ImportState:        true,
+				ImportStateKind:    resource.ImportBlockWithID,
+				ImportStateIdFunc:  testAccItemImportID(itemAddr),
+				Config:             testAccItemConfig(t, "ssh-key", title+"-2", body),
+				ExpectNonEmptyPlan: true,
+				ImportPlanChecks: resource.ImportPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(itemAddr, plancheck.ResourceActionUpdate)},
+				},
+			},
 		},
 	})
 }
@@ -191,20 +203,29 @@ func TestAccItemSSHKeyGenerate(t *testing.T) {
 func TestAccItemSSHKeyImport(t *testing.T) {
 	title := testAccName(t, "ssh-imp")
 	privateKey, publicKey := testAccSSHKeyPair(t)
+	rotatedKey, rotatedPublic := testAccSSHKeyPair(t)
 	// Default destroy_permanently, so the post-import plan can be a no-op.
-	config := testAccVault(t) + fmt.Sprintf(`
+	config := func(key string) string {
+		return testAccVault(t) + fmt.Sprintf(`
 resource "protonpass_item" "test" {
   share_id    = local.share_id
   type        = "ssh-key"
   title       = %q
   private_key = %q
 }
-`, title, privateKey)
+`, title, key)
+	}
+	var first, second [2]string
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProviders,
+		CheckDestroy: resource.ComposeTestCheckFunc(
+			testAccPurgeItem(t, &first),
+			testAccPurgeItem(t, &second),
+		),
 		Steps: []resource.TestStep{
 			{
-				Config: config,
+				Config: config(privateKey),
+				Check:  testAccSaveItemIDs(itemAddr, &first),
 				ConfigStateChecks: []statecheck.StateCheck{
 					expectString("private_key", privateKey),
 					expectString("public_key", publicKey),
@@ -219,6 +240,16 @@ resource "protonpass_item" "test" {
 				ImportPlanChecks: resource.ImportPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(itemAddr, plancheck.ResourceActionNoop)},
 				},
+			},
+			{
+				// pass-cli cannot update a key: a new key replaces the item.
+				Config:           config(rotatedKey),
+				ConfigPlanChecks: expectAction(plancheck.ResourceActionDestroyBeforeCreate),
+				ConfigStateChecks: []statecheck.StateCheck{
+					expectString("private_key", rotatedKey),
+					expectString("public_key", rotatedPublic),
+				},
+				Check: testAccSaveItemIDs(itemAddr, &second),
 			},
 		},
 	})
