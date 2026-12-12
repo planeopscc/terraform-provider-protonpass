@@ -89,3 +89,14 @@ func TestConfirmItemGone(t *testing.T) {
 		})
 	}
 }
+
+// Unexpected list output must not count as a confirmed absence.
+func TestConfirmItemGone_UnexpectedListOutput(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"item view": {Err: &passcli.CLIError{ExitCode: 1, Stderr: stderr422}},
+		"item list": {Stdout: []byte(`{}`)},
+	})
+	if _, err := client.NewClassifyingClient(runner).ReadItem(t.Context(), "item-1", "share-1"); passcli.IsNotFound(err) {
+		t.Errorf("unexpected output treated as not found: %v", err)
+	}
+}

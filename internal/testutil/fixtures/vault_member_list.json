@@ -4,7 +4,7 @@
     "email": "user@example.com",
     "name": "User One",
     "is_group_share": false,
-    "role": "admin",
+    "role": "Manager",
     "target_type": "user"
   },
   {
@@ -12,7 +12,7 @@
     "email": "readonly@example.com",
     "name": "User Two",
     "is_group_share": false,
-    "role": "readonly",
+    "role": "Viewer",
     "target_type": "user"
   }
 ]
