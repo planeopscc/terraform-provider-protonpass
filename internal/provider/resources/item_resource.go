@@ -159,7 +159,7 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 			"pin":                 schema.StringAttribute{MarkdownDescription: "PIN for credit card items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 
 			"ssid":     schema.StringAttribute{MarkdownDescription: "SSID for WiFi items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"security": schema.StringAttribute{MarkdownDescription: "Security type for WiFi items: `wpa`, `wpa2`, `wpa3`, `wep`, `open` or `none` (case-insensitive).", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, Validators: []validator.String{stringvalidator.OneOfCaseInsensitive("wpa", "wpa2", "wpa3", "wep", "open", "none")}},
+			"security": schema.StringAttribute{MarkdownDescription: "Security type for WiFi items: `wpa`, `wpa2`, `wpa3`, `wep`, `open` or `none` (case-insensitive).", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), sameWifiSecurity{}}, Validators: []validator.String{stringvalidator.OneOfCaseInsensitive("wpa", "wpa2", "wpa3", "wep", "open", "none")}},
 
 			"private_key": schema.StringAttribute{MarkdownDescription: "Private key for SSH key items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), ignoreWhitespaceChange{}}},
 			"public_key":  schema.StringAttribute{MarkdownDescription: "Public key for SSH key items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
@@ -357,6 +357,25 @@ func (r *ItemResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	resp.Diagnostics.Append(r.mapItemToModel(ctx, item, &data)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// sameWifiSecurity keeps the state value when the config names the same
+// security type in another case (e.g. after import, which stores lowercase).
+type sameWifiSecurity struct{}
+
+func (sameWifiSecurity) Description(context.Context) string {
+	return "Ignores case-only changes of the WiFi security type."
+}
+
+func (m sameWifiSecurity) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+
+func (sameWifiSecurity) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.StateValue.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
+		return
+	}
+	if wifiSecurity(req.PlanValue, req.StateValue.ValueString()).Equal(req.PlanValue) {
+		resp.PlanValue = req.StateValue
+	}
 }
 
 // keepEmptyStrings keeps a known "" where pass-cli returns nothing (mapped to

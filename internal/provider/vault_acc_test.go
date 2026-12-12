@@ -107,20 +107,26 @@ func TestAccVaultDuplicateName(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.DeleteVault(context.Background(), existing.ShareID) })
+	var created string
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProviders,
-		CheckDestroy: func(*terraform.State) error {
-			if _, err := c.ReadVault(t.Context(), existing.ShareID); err != nil {
-				return fmt.Errorf("pre-existing vault was affected by destroy: %w", err)
-			}
-			return nil
-		},
+		CheckDestroy: resource.ComposeTestCheckFunc(
+			func(*terraform.State) error {
+				if _, err := c.ReadVault(t.Context(), existing.ShareID); err != nil {
+					return fmt.Errorf("pre-existing vault was affected by destroy: %w", err)
+				}
+				return nil
+			},
+			// The Terraform-managed vault must really be deleted.
+			testAccCheckVaultDestroyed(t, &created),
+		),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccVaultConfig(name),
 				Check: func(s *terraform.State) error {
-					if got := s.RootModule().Resources["protonpass_vault.test"].Primary.Attributes["share_id"]; got == existing.ShareID {
+					created = s.RootModule().Resources["protonpass_vault.test"].Primary.Attributes["share_id"]
+					if created == existing.ShareID {
 						return fmt.Errorf("Terraform adopted the pre-existing vault")
 					}
 					return nil
