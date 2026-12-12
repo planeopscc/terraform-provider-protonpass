@@ -168,7 +168,12 @@ func (r *AliasResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		return
 	}
 
-	// An alias is internally a login item; the username field holds the generated alias address.
+	// Older pass-cli may report an alias as a note; any other type is not an alias.
+	if item.Type != "alias" && item.Type != "note" {
+		resp.Diagnostics.AddError("Not an alias",
+			fmt.Sprintf("Item %q is of type %q, not an alias: use protonpass_item.", item.ItemID, item.Type))
+		return
+	}
 	// A trashed alias is treated as absent, like items.
 	if item.State == "Trashed" {
 		resp.State.RemoveResource(ctx)
@@ -208,7 +213,8 @@ func (r *AliasResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	}
 
 	err := r.client.DeleteItem(ctx, data.ID.ValueString(), data.ShareID.ValueString(), data.DestroyPermanently.ValueBool())
-	if err != nil && !passcli.IsNotFound(err) {
+	// Already gone, or already trashed (as for items).
+	if err != nil && !passcli.IsNotFound(err) && !strings.Contains(err.Error(), "Current state: Trashed") {
 		resp.Diagnostics.AddError("Failed to delete alias", err.Error())
 		return
 	}

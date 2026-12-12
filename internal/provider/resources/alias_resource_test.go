@@ -90,3 +90,33 @@ func TestAliasRead_TransientError_AddsWarning(t *testing.T) {
 		t.Error("expected a warning diagnostic for transient read error, got none")
 	}
 }
+
+// Importing a login as an alias must fail rather than manage (and later delete) it.
+func TestAliasRead_NotAnAlias(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"item view": {Stdout: testutil.LoadFixture(t, "item_login_read.json")},
+	})
+	r := &AliasResource{client: testutil.NewFakeClient(t, runner)}
+	state := buildAliasState(t, r, "item-login-001", "share-001", "mypfx", "mypfx@passmail.net")
+
+	resp := &resource.ReadResponse{State: state}
+	r.Read(context.Background(), resource.ReadRequest{State: state}, resp)
+	if !resp.Diagnostics.HasError() {
+		t.Error("expected an error for a login read as an alias")
+	}
+}
+
+// Deleting an alias that is already trashed succeeds.
+func TestAliasDelete_AlreadyTrashed(t *testing.T) {
+	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"item trash": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error trashing item\nCaused by:\n    0: Error creating trash item request\n    1: Item must be in Active state to be trashed. Current state: Trashed"}},
+	})
+	r := &AliasResource{client: testutil.NewFakeClient(t, runner)}
+	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
+
+	resp := &resource.DeleteResponse{}
+	r.Delete(context.Background(), resource.DeleteRequest{State: state}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Errorf("expected no error, got %v", resp.Diagnostics)
+	}
+}
