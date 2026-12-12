@@ -9,12 +9,14 @@ multi-version acceptance script and Windows test support.
   configuration with a clear error. Every release from 2.1.2 to 2.8.1 was
   tested against a live account (#43, #44).
 - `*_wo` attributes (`password_wo`, `note_wo`, `ssn_wo`, `passport_number_wo`,
-  `license_number_wo`) now require their `*_wo_version` and conflict with the
-  matching plain attribute.
+  `license_number_wo`) now require their `*_wo_version`, and both conflict with
+  the matching plain attribute.
 - `protonpass_item` no longer restores a trashed item with the same title and
   type on create: re-creating or replacing an item always creates a new one.
-- Changing `work_email` or `work_phone_number` on an identity now replaces the
-  item: pass-cli cannot update these fields in place.
+- Changing `work_email` or `work_phone_number` on an identity, `private_key` on
+  an imported SSH key, or login `urls` to a list containing a comma now
+  replaces the item: pass-cli cannot apply these changes in place.
+- `protonpass_alias` rejects items that are not aliases.
 
 ### Fixed
 - The provider failed to configure with pass-cli >= 2.2.4, which removed
@@ -36,6 +38,15 @@ multi-version acceptance script and Windows test support.
 - OpenSSH private keys wrapped at 64 columns (e.g. from the tls provider) are
   imported.
 - Changing `urls` on a login item failed with an inconsistent result.
+- `note` was ignored on items other than notes.
+- Setting an optional field to `""` failed with an inconsistent result.
+- Removing a `*_wo` attribute and its version failed the next apply.
+- An alias or custom item tracked as `note` keeps its type instead of being
+  planned for replacement after the upgrade.
+- A vault created but not read back is kept in state (and replaced on the
+  next apply) instead of being duplicated.
+- Deleting an alias that is already in the trash failed.
+- A pass-cli timeout is reported as such instead of `signal: killed`.
 - `protonpass_alias` now refreshes the alias address (pass-cli >= 2.4.0) and
   can be imported without being replaced.
 - `vault_id` was lost after importing a vault; deleting an already deleted
@@ -47,8 +58,9 @@ multi-version acceptance script and Windows test support.
 
 ### Security
 - pass-cli output quoting an argument value (password, card number, PIN...)
-  is redacted from error messages, and item view output is no longer embedded
-  in errors.
+  is redacted from error messages, without revealing short values through the
+  redaction, and item view output is no longer embedded in errors.
+- The `protonpass_item` data source marks `note` as sensitive.
 
 ### Added
 - Acceptance tests for every resource and data source, runnable with
