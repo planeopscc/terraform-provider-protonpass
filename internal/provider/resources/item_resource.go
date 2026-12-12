@@ -162,9 +162,11 @@ func (r *ItemResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 
 			"private_key": schema.StringAttribute{MarkdownDescription: "Private key for SSH key items.", Optional: true, Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), ignoreWhitespaceChange{}}},
 			"public_key":  schema.StringAttribute{MarkdownDescription: "Public key for SSH key items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"key_type":    schema.StringAttribute{MarkdownDescription: "Key type for SSH key generation (e.g. `ed25519`).", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"comment":     schema.StringAttribute{MarkdownDescription: "Comment for SSH key generation.", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"generate":    schema.BoolAttribute{MarkdownDescription: "If true, generates a new SSH key pair.", Optional: true, Computed: true, Default: booldefault.StaticBool(false), PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()}},
+			"key_type":    schema.StringAttribute{MarkdownDescription: "Key type for SSH key generation (e.g. `ed25519`).", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(knownInState, replaceDesc, replaceDesc)}},
+			"comment":     schema.StringAttribute{MarkdownDescription: "Comment for SSH key generation.", Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(knownInState, replaceDesc, replaceDesc)}},
+			"generate": schema.BoolAttribute{MarkdownDescription: "If true, generates a new SSH key pair.", Optional: true, Computed: true, Default: booldefault.StaticBool(false), PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIf(func(_ context.Context, req planmodifier.BoolRequest, resp *boolplanmodifier.RequiresReplaceIfFuncResponse) {
+				resp.RequiresReplace = !req.StateValue.IsNull()
+			}, replaceDesc, replaceDesc)}},
 
 			"full_name":                  schema.StringAttribute{MarkdownDescription: "Full name for identity items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"phone_number":               schema.StringAttribute{MarkdownDescription: "Phone number for identity items.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
@@ -416,7 +418,19 @@ func (ignoreWhitespaceChange) PlanModifyString(_ context.Context, req planmodifi
 	}
 	if strings.Join(strings.Fields(req.PlanValue.ValueString()), "") == strings.Join(strings.Fields(req.StateValue.ValueString()), "") {
 		resp.PlanValue = req.StateValue
+		return
 	}
+	// pass-cli cannot update a key in place: a new key replaces the item.
+	resp.RequiresReplace = true
+}
+
+// replaceDesc describes the RequiresReplaceIf modifiers below.
+const replaceDesc = "Replaces the item when changed, unless the state does not know the value yet (after import)."
+
+// knownInState requires replacement unless the state has no value yet: these
+// generation inputs cannot be read back, so they are null after import.
+func knownInState(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	resp.RequiresReplace = !req.StateValue.IsNull()
 }
 
 // setString converts an empty string to types.StringNull, otherwise types.StringValue.
@@ -824,6 +838,13 @@ func (r *ItemResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	if req.State.Raw.IsNull() || resp.Diagnostics.HasError() {
 		return
 	}
+	// generate cannot be read back: after import it stays unset unless configured.
+	var stateGenerate, configGenerate types.Bool
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("generate"), &stateGenerate)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("generate"), &configGenerate)...)
+	if stateGenerate.IsNull() && configGenerate.IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("generate"), types.BoolNull())...)
+	}
 	var modifyTime types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("modify_time"), &modifyTime)...)
 	candidate := tfsdk.Plan{Schema: resp.Plan.Schema, Raw: resp.Plan.Raw.Copy()}
@@ -843,5 +864,4 @@ func (r *ItemResource) ImportState(ctx context.Context, req resource.ImportState
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("share_id"), idParts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("item_id"), idParts[1])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("destroy_permanently"), false)...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("generate"), false)...)
 }

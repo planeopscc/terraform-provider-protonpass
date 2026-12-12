@@ -112,8 +112,8 @@ func TestAccItemLogin(t *testing.T) {
 				ImportStateVerify:                    true,
 				ImportStateIdFunc:                    testAccItemImportID(loginAddr),
 				ImportStateVerifyIdentifierAttribute: "item_id",
-				// Terraform-only setting, not stored in Proton Pass.
-				ImportStateVerifyIgnore: []string{"destroy_permanently"},
+				// Terraform-only settings, not stored in Proton Pass.
+				ImportStateVerifyIgnore: []string{"destroy_permanently", "generate"},
 			},
 			{
 				PreConfig:          testAccDeleteItemOutOfBand(t, &ids),

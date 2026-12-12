@@ -42,7 +42,8 @@ multi-version acceptance script and Windows test support.
   vault failed.
 - A vault member who accepted a pending invite was never removed on destroy.
 - Importing an item no longer shows a spurious diff for `destroy_permanently`,
-  `generate` or a re-wrapped private key.
+  or a re-wrapped private key, and importing a generated SSH key with its
+  generating config no longer replaces it.
 
 ### Security
 - pass-cli output quoting an argument value (password, card number, PIN...)
