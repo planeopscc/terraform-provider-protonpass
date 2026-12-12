@@ -165,6 +165,36 @@ func TestAccItemLoginWriteOnly(t *testing.T) {
 				},
 				Check: testAccCheckRemotePassword(t, &ids, "wo-pass-2"),
 			},
+			{
+				// Stop using password_wo: the secret becomes managed (and stored) again.
+				Config: testAccVault(t) + fmt.Sprintf(`
+resource "protonpass_item" "login" {
+  share_id            = local.share_id
+  type                = "login"
+  title               = %q
+  username            = "wo-user"
+  destroy_permanently = true
+}
+`, title),
+				Check: testAccCheckRemotePassword(t, &ids, "wo-pass-2"),
+			},
+			{
+				// Back to a plain password.
+				Config: testAccVault(t) + fmt.Sprintf(`
+resource "protonpass_item" "login" {
+  share_id            = local.share_id
+  type                = "login"
+  title               = %q
+  username            = "wo-user"
+  password            = "plain-3"
+  destroy_permanently = true
+}
+`, title),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(loginAddr, tfjsonpath.New("password"), knownvalue.StringExact("plain-3")),
+				},
+				Check: testAccCheckRemotePassword(t, &ids, "plain-3"),
+			},
 		},
 	})
 }
@@ -199,6 +229,11 @@ resource "protonpass_item" "login" {
 			},
 			{
 				Config:      base + "  password = \"x\"\n  password_wo = \"x\"\n  password_wo_version = 1\n}\n",
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`cannot be specified when`),
+			},
+			{
+				Config:      base + "  password = \"x\"\n  password_wo_version = 1\n}\n",
 				PlanOnly:    true,
 				ExpectError: regexp.MustCompile(`cannot be specified when`),
 			},
