@@ -135,7 +135,7 @@ resource "protonpass_item" "example_identity" {
 - `ssn_wo_version` (Number) Version counter for `ssn_wo`.
 - `state_or_province` (String) State or province for identity items.
 - `street_address` (String) Street address for identity items.
-- `urls` (List of String) List of URLs associated with the login item.
+- `urls` (List of String) List of URLs associated with the login item. Changing it to a list containing a comma replaces the item: pass-cli splits updated URLs on commas.
 - `username` (String) Username for login items.
 - `verification_number` (String, Sensitive) CVV/verification number for credit card items.
 - `website` (String) Website URL for identity items.
