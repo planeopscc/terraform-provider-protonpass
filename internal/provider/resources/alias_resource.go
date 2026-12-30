@@ -23,6 +23,7 @@ import (
 
 var _ resource.Resource = &AliasResource{}
 var _ resource.ResourceWithImportState = &AliasResource{}
+var _ resource.ResourceWithModifyPlan = &AliasResource{}
 
 // NewAliasResource creates a new protonpass_alias resource.
 func NewAliasResource() resource.Resource {
@@ -147,7 +148,7 @@ func (r *AliasResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		return
 	}
 
-	item, err := r.client.ReadItem(ctx, data.ID.ValueString(), data.ShareID.ValueString())
+	item, err := readItemFollowingShare(ctx, r.client, data.ID.ValueString(), data.ShareID.ValueString())
 	if err != nil {
 		if passcli.IsNotFound(err) {
 			tflog.Warn(ctx, "alias not found, removing from state", map[string]interface{}{
@@ -179,12 +180,19 @@ func (r *AliasResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		resp.State.RemoveResource(ctx)
 		return
 	}
+	if item.ShareID != "" {
+		data.ShareID = types.StringValue(item.ShareID)
+	}
 	// alias_email is only returned by pass-cli >= 2.4.0.
 	if item.AliasEmail != "" {
 		data.Alias = types.StringValue(item.AliasEmail)
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+func (r *AliasResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	checkNewShareVisible(ctx, r.client, req, resp)
 }
 
 // Update updates the resource and sets the updated Terraform state on success.

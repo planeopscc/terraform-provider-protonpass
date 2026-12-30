@@ -24,6 +24,7 @@ import (
 
 var _ resource.Resource = &VaultMemberResource{}
 var _ resource.ResourceWithImportState = &VaultMemberResource{}
+var _ resource.ResourceWithModifyPlan = &VaultMemberResource{}
 
 func NewVaultMemberResource() resource.Resource {
 	return &VaultMemberResource{}
@@ -137,7 +138,14 @@ func (r *VaultMemberResource) Read(ctx context.Context, req resource.ReadRequest
 	if strings.HasPrefix(data.MemberShareID.ValueString(), "pending-") {
 		email = data.Email.ValueString()
 	}
-	member, err := r.client.ReadVaultMember(ctx, data.ShareID.ValueString(), data.MemberShareID.ValueString(), email)
+	memberShareID := data.MemberShareID.ValueString()
+	member, shareID, err := followShare(data.ShareID.ValueString(),
+		func(s string) (*passcli.VaultMemberJSON, error) {
+			return r.client.ReadVaultMember(ctx, s, memberShareID, email)
+		},
+		func() (string, error) {
+			return r.client.LocateVaultMember(ctx, data.ShareID.ValueString(), memberShareID)
+		})
 	if err != nil {
 		if passcli.IsNotFound(err) {
 			tflog.Warn(ctx, "vault_member not found, removing from state", map[string]interface{}{
@@ -150,6 +158,7 @@ func (r *VaultMemberResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
+	data.ShareID = types.StringValue(shareID)
 	if !strings.EqualFold(data.Email.ValueString(), member.Email) {
 		data.Email = types.StringValue(member.Email)
 	}
@@ -159,6 +168,10 @@ func (r *VaultMemberResource) Read(ctx context.Context, req resource.ReadRequest
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+func (r *VaultMemberResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	checkNewShareVisible(ctx, r.client, req, resp)
 }
 
 func (r *VaultMemberResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

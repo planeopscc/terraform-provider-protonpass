@@ -647,7 +647,7 @@ func (r *ItemResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	item, err := r.client.ReadItem(ctx, data.ItemID.ValueString(), data.ShareID.ValueString())
+	item, err := readItemFollowingShare(ctx, r.client, data.ItemID.ValueString(), data.ShareID.ValueString())
 	if err != nil {
 		if passcli.IsNotFound(err) {
 			resp.State.RemoveResource(ctx)
@@ -871,6 +871,7 @@ func (r *ItemResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	if req.Plan.Raw.IsNull() {
 		return
 	}
+	checkNewShareVisible(ctx, r.client, req, resp)
 	for secret, version := range writeOnlySecrets {
 		var planVer, stateVer types.Int64
 		resp.Diagnostics.Append(resp.Plan.GetAttribute(ctx, path.Root(version), &planVer)...)

@@ -41,6 +41,7 @@ func buildVaultMemberState(t *testing.T, r *VaultMemberResource, shareID, email,
 // longer present in the vault's member list is removed from state silently.
 func TestVaultMemberRead_NotFound_RemovesFromState(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
+		"vault list":   {Stdout: []byte(`{"vaults": [{"share_id": "share-abc-123"}]}`)},
 		"vault member": {Stdout: []byte(`[]`)},
 	})
 	r := &VaultMemberResource{client: testutil.NewFakeClient(t, runner)}

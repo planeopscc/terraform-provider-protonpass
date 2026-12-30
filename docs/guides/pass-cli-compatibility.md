@@ -88,8 +88,9 @@ A PAT session has limitations to keep in mind:
   session;
 - it only sees the vaults it was granted, and it sees them under its own
   share ID, which differs from the share ID the vault owner sees. Look the
-  vault up with the `protonpass_vaults` data source in the same session
-  rather than hardcoding a share ID copied from another session.
+  vault up with the `protonpass_vault` data source, by `name` or `vault_id`,
+  rather than hardcoding a share ID copied from another session. Resources
+  already in state get the share ID of the current session on refresh.
 
 ## Environment Variables Reference
 

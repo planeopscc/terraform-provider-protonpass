@@ -45,12 +45,12 @@ func (r *VaultResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 		MarkdownDescription: "Manages a Proton Pass vault.",
 		Attributes: map[string]schema.Attribute{
 			"share_id": schema.StringAttribute{
-				MarkdownDescription: "Share ID of the vault (unique identifier).",
+				MarkdownDescription: "Share ID giving the current `pass-cli` session access to the vault. It is updated on refresh if another session sees the vault under a different share ID.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"vault_id": schema.StringAttribute{
-				MarkdownDescription: "Internal vault ID.",
+				MarkdownDescription: "Internal vault ID. Unlike `share_id`, it identifies the vault itself.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -104,7 +104,7 @@ func (r *VaultResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		return
 	}
 
-	vault, err := r.client.ReadVault(ctx, data.ShareID.ValueString())
+	vault, err := r.readVault(ctx, data.ShareID.ValueString(), data.VaultID.ValueString())
 	if err != nil {
 		if passcli.IsNotFound(err) {
 			resp.State.RemoveResource(ctx)
@@ -114,9 +114,29 @@ func (r *VaultResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		return
 	}
 
+	data.ShareID = types.StringValue(vault.ShareID)
 	data.Name = types.StringValue(vault.Name)
 	data.VaultID = types.StringValue(vault.VaultID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// readVault finds the vault by share ID or, when the session sees it under
+// another one, by vault ID (null in state right after an import).
+func (r *VaultResource) readVault(ctx context.Context, shareID, vaultID string) (*passcli.VaultJSON, error) {
+	vault, err := r.client.ReadVault(ctx, shareID)
+	if !passcli.IsNotFound(err) || vaultID == "" {
+		return vault, err
+	}
+	vaults, listErr := r.client.ListVaults(ctx)
+	if listErr != nil {
+		return nil, listErr
+	}
+	for _, v := range vaults {
+		if v.VaultID == vaultID {
+			return &v, nil
+		}
+	}
+	return nil, err
 }
 
 func (r *VaultResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

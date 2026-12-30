@@ -45,8 +45,9 @@ func buildAliasState(t *testing.T, r *AliasResource, id, shareID, prefix, alias 
 // the resource from state without adding diagnostics.
 func TestAliasRead_NotFound_RemovesFromState(t *testing.T) {
 	runner := testutil.NewFakeRunner(map[string]testutil.FakeResponse{
-		"item view": {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error retrieving item\nCaused by:\n    0: Error fetching item\n    1: Invalid status code: 422 Unprocessable Entity"}},
-		"item list": {Stdout: []byte(`{"items": []}`)},
+		"item view":  {Err: &passcli.CLIError{ExitCode: 1, Stderr: "Error: Error retrieving item\nCaused by:\n    0: Error fetching item\n    1: Invalid status code: 422 Unprocessable Entity"}},
+		"item list":  {Stdout: []byte(`{"items": []}`)},
+		"vault list": {Stdout: []byte(`{"vaults": [{"share_id": "share-001"}]}`)},
 	})
 	r := &AliasResource{client: testutil.NewFakeClient(t, runner)}
 	state := buildAliasState(t, r, "alias-001", "share-001", "mypfx", "mypfx@passmail.net")
