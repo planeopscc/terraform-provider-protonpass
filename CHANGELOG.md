@@ -1,8 +1,8 @@
 ## Unreleased
 
 ### Added
-- `protonpass_vault` data source: looks up a single vault by `name` or
-  `share_id`.
+- `protonpass_vault` data source: looks up a single vault by `name`,
+  `vault_id` or `share_id`.
 
 ## 2.0.0 (2026-12-12)
 

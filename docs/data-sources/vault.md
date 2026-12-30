@@ -3,12 +3,12 @@
 page_title: "protonpass_vault Data Source - protonpass"
 subcategory: ""
 description: |-
-  Looks up a single Proton Pass vault by name or share ID. Exactly one of name and share_id must be set. Fails if no vault matches, or if more than one vault has the given name.
+  Looks up a single Proton Pass vault by name, vault ID or share ID. Exactly one of name, vault_id and share_id must be set. Fails if no vault matches, or if more than one vault has the given name.
 ---
 
 # protonpass_vault (Data Source)
 
-Looks up a single Proton Pass vault by name or share ID. Exactly one of `name` and `share_id` must be set. Fails if no vault matches, or if more than one vault has the given name.
+Looks up a single Proton Pass vault by name, vault ID or share ID. Exactly one of `name`, `vault_id` and `share_id` must be set. Fails if no vault matches, or if more than one vault has the given name.
 
 ## Example Usage
 
@@ -18,9 +18,9 @@ data "protonpass_vault" "personal" {
   name = "Personal"
 }
 
-# Look up a vault by share ID, e.g. when several vaults have the same name
+# Look up a vault by vault ID, e.g. when several vaults have the same name
 data "protonpass_vault" "shared" {
-  share_id = "your-share-id"
+  vault_id = "your-vault-id"
 }
 
 output "personal_share_id" {
@@ -34,8 +34,5 @@ output "personal_share_id" {
 ### Optional
 
 - `name` (String) Name of the vault. When set, the vault with exactly this name (case-sensitive) is looked up.
-- `share_id` (String) Share ID of the vault (unique identifier). When set, the vault with this share ID is looked up.
-
-### Read-Only
-
-- `vault_id` (String) Internal vault ID.
+- `share_id` (String) Share ID giving the current `pass-cli` session access to the vault. When set, the vault with this share ID is looked up. Another session can see the same vault under a different share ID: prefer `name` or `vault_id` over a hardcoded share ID.
+- `vault_id` (String) Internal vault ID. Unlike `share_id`, it identifies the vault itself. When set, the vault with this ID is looked up.

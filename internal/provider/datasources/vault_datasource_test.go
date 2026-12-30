@@ -23,13 +23,13 @@ var vaultObjType = tftypes.Object{AttributeTypes: map[string]tftypes.Type{
 }}
 
 // vaultConfig builds a configuration; nil attributes are left unset.
-func vaultConfig(name, shareID any) tfsdk.Config {
+func vaultConfig(name, vaultID, shareID any) tfsdk.Config {
 	schemaResp := &datasource.SchemaResponse{}
 	(&VaultDataSource{}).Schema(context.Background(), datasource.SchemaRequest{}, schemaResp)
 	return tfsdk.Config{Schema: schemaResp.Schema, Raw: tftypes.NewValue(vaultObjType, map[string]tftypes.Value{
 		"name":     tftypes.NewValue(tftypes.String, name),
 		"share_id": tftypes.NewValue(tftypes.String, shareID),
-		"vault_id": tftypes.NewValue(tftypes.String, nil),
+		"vault_id": tftypes.NewValue(tftypes.String, vaultID),
 	})}
 }
 
@@ -58,7 +58,7 @@ const twoVaults = `{"vaults": [
 ]}`
 
 func TestVaultDataSource_FoundByName(t *testing.T) {
-	resp, got := readVault(t, vaultConfig("Work", nil), twoVaults, nil)
+	resp, got := readVault(t, vaultConfig("Work", nil, nil), twoVaults, nil)
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected error: %v", resp.Diagnostics)
 	}
@@ -68,14 +68,14 @@ func TestVaultDataSource_FoundByName(t *testing.T) {
 }
 
 func TestVaultDataSource_NotFound(t *testing.T) {
-	resp, _ := readVault(t, vaultConfig("Nope", nil), twoVaults, nil)
+	resp, _ := readVault(t, vaultConfig("Nope", nil, nil), twoVaults, nil)
 	if !resp.Diagnostics.HasError() || resp.Diagnostics.Errors()[0].Summary() != "Vault not found" {
 		t.Errorf("expected 'Vault not found' error, got: %v", resp.Diagnostics)
 	}
 }
 
 func TestVaultDataSource_NameIsCaseSensitive(t *testing.T) {
-	resp, _ := readVault(t, vaultConfig("work", nil), twoVaults, nil)
+	resp, _ := readVault(t, vaultConfig("work", nil, nil), twoVaults, nil)
 	if !resp.Diagnostics.HasError() {
 		t.Error("expected lookup of 'work' not to match vault 'Work'")
 	}
@@ -86,18 +86,18 @@ func TestVaultDataSource_DuplicateNames(t *testing.T) {
 		{"share_id": "share-1", "vault_id": "vault-1", "name": "Shared"},
 		{"share_id": "share-2", "vault_id": "vault-2", "name": "Shared"}
 	]}`
-	resp, _ := readVault(t, vaultConfig("Shared", nil), dupes, nil)
+	resp, _ := readVault(t, vaultConfig("Shared", nil, nil), dupes, nil)
 	if !resp.Diagnostics.HasError() {
 		t.Fatal("expected an error for ambiguous vault name")
 	}
 	detail := resp.Diagnostics.Errors()[0].Detail()
-	if !strings.Contains(detail, "share-1") || !strings.Contains(detail, "share-2") {
-		t.Errorf("expected both share IDs in error detail, got: %s", detail)
+	if !strings.Contains(detail, "vault-1") || !strings.Contains(detail, "vault-2") {
+		t.Errorf("expected both vault IDs in error detail, got: %s", detail)
 	}
 }
 
 func TestVaultDataSource_CLIError(t *testing.T) {
-	resp, _ := readVault(t, vaultConfig("Work", nil), "", &passcli.CLIError{ExitCode: 1, Stderr: "internal server error"})
+	resp, _ := readVault(t, vaultConfig("Work", nil, nil), "", &passcli.CLIError{ExitCode: 1, Stderr: "internal server error"})
 	if !resp.Diagnostics.HasError() || resp.Diagnostics.Errors()[0].Summary() != "Failed to list vaults" {
 		t.Errorf("expected 'Failed to list vaults' error, got: %v", resp.Diagnostics)
 	}
@@ -109,7 +109,7 @@ func TestVaultDataSource_FoundByShareID(t *testing.T) {
 		{"share_id": "share-1", "vault_id": "vault-1", "name": "Shared"},
 		{"share_id": "share-2", "vault_id": "vault-2", "name": "Shared"}
 	]}`
-	resp, got := readVault(t, vaultConfig(nil, "share-2"), dupes, nil)
+	resp, got := readVault(t, vaultConfig(nil, nil, "share-2"), dupes, nil)
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected error: %v", resp.Diagnostics)
 	}
@@ -119,38 +119,64 @@ func TestVaultDataSource_FoundByShareID(t *testing.T) {
 }
 
 func TestVaultDataSource_ShareIDNotFound(t *testing.T) {
-	resp, _ := readVault(t, vaultConfig(nil, "share-nope"), twoVaults, nil)
+	resp, _ := readVault(t, vaultConfig(nil, nil, "share-nope"), twoVaults, nil)
 	if !resp.Diagnostics.HasError() || resp.Diagnostics.Errors()[0].Summary() != "Vault not found" {
 		t.Errorf("expected 'Vault not found' error, got: %v", resp.Diagnostics)
 	}
 }
 
 func TestVaultDataSource_ShareIDCLIError(t *testing.T) {
-	resp, _ := readVault(t, vaultConfig(nil, "share-abc-123"), "", &passcli.CLIError{ExitCode: 1, Stderr: "internal server error"})
-	if !resp.Diagnostics.HasError() || resp.Diagnostics.Errors()[0].Summary() != "Failed to read vault" {
-		t.Errorf("expected 'Failed to read vault' error, got: %v", resp.Diagnostics)
+	resp, _ := readVault(t, vaultConfig(nil, nil, "share-abc-123"), "", &passcli.CLIError{ExitCode: 1, Stderr: "internal server error"})
+	if !resp.Diagnostics.HasError() || resp.Diagnostics.Errors()[0].Summary() != "Failed to list vaults" {
+		t.Errorf("expected 'Failed to list vaults' error, got: %v", resp.Diagnostics)
 	}
 }
 
 func TestVaultDataSource_ConfigValidation(t *testing.T) {
 	for _, tc := range []struct {
-		desc          string
-		name, shareID any
-		wantErr       bool
+		desc                   string
+		name, vaultID, shareID any
+		wantErr                bool
 	}{
-		{"name only", "Work", nil, false},
-		{"share_id only", nil, "share-1", false},
-		{"both", "Work", "share-1", true},
-		{"neither", nil, nil, true},
+		{"name only", "Work", nil, nil, false},
+		{"vault_id only", nil, "vault-1", nil, false},
+		{"share_id only", nil, nil, "share-1", false},
+		{"name and share_id", "Work", nil, "share-1", true},
+		{"vault_id and share_id", nil, "vault-1", "share-1", true},
+		{"none", nil, nil, nil, true},
 	} {
 		t.Run(tc.desc, func(t *testing.T) {
 			resp := &datasource.ValidateConfigResponse{}
 			for _, v := range (&VaultDataSource{}).ConfigValidators(context.Background()) {
-				v.ValidateDataSource(context.Background(), datasource.ValidateConfigRequest{Config: vaultConfig(tc.name, tc.shareID)}, resp)
+				v.ValidateDataSource(context.Background(), datasource.ValidateConfigRequest{Config: vaultConfig(tc.name, tc.vaultID, tc.shareID)}, resp)
 			}
 			if resp.Diagnostics.HasError() != tc.wantErr {
 				t.Errorf("HasError() = %v, want %v: %v", resp.Diagnostics.HasError(), tc.wantErr, resp.Diagnostics)
 			}
 		})
+	}
+}
+
+// The same vault seen under two share IDs: vault_id finds the current one.
+func TestVaultDataSource_VaultIDFollowsShareID(t *testing.T) {
+	for _, shareID := range []string{"share-old", "share-new"} {
+		list := `{"vaults": [
+			{"share_id": "share-other", "vault_id": "vault-2", "name": "Team"},
+			{"share_id": "` + shareID + `", "vault_id": "vault-1", "name": "Team"}
+		]}`
+		resp, got := readVault(t, vaultConfig(nil, "vault-1", nil), list, nil)
+		if resp.Diagnostics.HasError() {
+			t.Fatalf("unexpected error: %v", resp.Diagnostics)
+		}
+		if got.ShareID.ValueString() != shareID || got.VaultID.ValueString() != "vault-1" || got.Name.ValueString() != "Team" {
+			t.Errorf("unexpected state: %+v", got)
+		}
+	}
+}
+
+func TestVaultDataSource_VaultIDNotFound(t *testing.T) {
+	resp, _ := readVault(t, vaultConfig(nil, "vault-nope", nil), twoVaults, nil)
+	if !resp.Diagnostics.HasError() || resp.Diagnostics.Errors()[0].Summary() != "Vault not found" {
+		t.Errorf("expected 'Vault not found' error, got: %v", resp.Diagnostics)
 	}
 }
