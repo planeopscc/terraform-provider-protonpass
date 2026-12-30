@@ -27,8 +27,8 @@ resource "protonpass_vault" "example" {
 
 ### Read-Only
 
-- `share_id` (String) Share ID of the vault (unique identifier).
-- `vault_id` (String) Internal vault ID.
+- `share_id` (String) Share ID giving the current `pass-cli` session access to the vault. It is updated on refresh if another session sees the vault under a different share ID.
+- `vault_id` (String) Internal vault ID. Unlike `share_id`, it identifies the vault itself.
 
 ## Import
 

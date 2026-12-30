@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/planeopscc/terraform-provider-protonpass/internal/passcli"
@@ -34,6 +35,7 @@ type Client interface {
 	ReadVaultMember(ctx context.Context, shareID, memberShareID, email string) (*passcli.VaultMemberJSON, error)
 	RemoveVaultMember(ctx context.Context, shareID, memberShareID string) error
 	UpdateVaultMemberRole(ctx context.Context, shareID, memberShareID, role string) error
+	LocateVaultMember(ctx context.Context, shareID, memberShareID string) (string, error)
 
 	GetItemTOTP(ctx context.Context, itemID, shareID string) (*passcli.ItemTOTPJSON, error)
 	CreateAlias(ctx context.Context, shareID, prefix string) (*passcli.AliasCreateJSON, error)
@@ -42,6 +44,7 @@ type Client interface {
 	ReadItem(ctx context.Context, itemID, shareID string) (*passcli.ItemJSON, error)
 	UpdateItem(ctx context.Context, itemID, shareID string, fields map[string]string) error
 	DeleteItem(ctx context.Context, itemID, shareID string, destroyPermanently bool) error
+	LocateItem(ctx context.Context, itemID, shareID string) (string, error)
 
 	CreateItemLogin(ctx context.Context, shareID, title, username, password, email string, urls []string) (*passcli.ItemJSON, error)
 	CreateItemNote(ctx context.Context, shareID, title, note string) (*passcli.ItemJSON, error)
@@ -61,6 +64,9 @@ type cliClient struct {
 	// classifyErr turns a raw pass-cli failure into an error kind
 	// (passcli.ErrNotFound, passcli.ErrAuth); nil leaves errors untouched.
 	classifyErr func(*passcli.CLIError) error
+
+	itemSharesMu sync.Mutex
+	itemShares   map[string]string // item ID to share ID, filled by LocateItem
 }
 
 var _ Client = (*cliClient)(nil)

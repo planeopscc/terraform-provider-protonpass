@@ -1,3 +1,16 @@
+## Unreleased
+
+### Added
+- `protonpass_vault` data source: looks up a single vault by `name`,
+  `vault_id` or `share_id`.
+
+### Fixed
+- Refreshing with another `pass-cli` session failed (items, aliases, members)
+  or planned a duplicate vault, because share IDs differ between sessions.
+  `share_id` is now updated in state instead.
+- Changing `share_id` to one the session does not see is rejected at plan time
+  instead of destroying the resource and failing to re-create it.
+
 ## 2.0.0 (2026-12-12)
 
 Thanks to @GerkinDev (Alexandre Germain-Raffier) for #44, the groundwork of this

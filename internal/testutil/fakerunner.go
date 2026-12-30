@@ -29,13 +29,16 @@ type FakeRunner struct {
 }
 
 // NewFakeRunner creates a FakeRunner with command->response mappings.
-// Keys are the first three or two args, e.g. "vault member remove" or "vault list".
+// Keys are all args, or the first three or two, e.g. "vault member remove" or "vault list".
 func NewFakeRunner(responses map[string]FakeResponse) *FakeRunner {
 	return &FakeRunner{responses: responses}
 }
 
 func (f *FakeRunner) Run(ctx context.Context, args ...string) ([]byte, []byte, error) {
 	f.Calls = append(f.Calls, FakeCall{Args: args})
+	if resp, ok := f.responses[strings.Join(args, " ")]; ok {
+		return resp.Stdout, nil, resp.Err
+	}
 	if resp, ok := f.responses[strings.Join(args[:min(len(args), 3)], " ")]; ok {
 		return resp.Stdout, nil, resp.Err
 	}
